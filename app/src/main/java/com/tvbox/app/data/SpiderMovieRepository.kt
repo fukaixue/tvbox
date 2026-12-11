@@ -109,11 +109,11 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
             if (sp == null) return@withContext PagedMovies(page, 1, 0, apiLine, emptyList(), emptyList())
             val raw = runCatching {
                 val extend = java.util.HashMap<String, String>()
-                when {
-                    !keyword.isNullOrBlank() -> sp.searchContent(keyword, false)
-                    typeId != null -> sp.categoryContent(recallType(apiLineId, typeId) ?: "", page.toString(), false, extend)
-                    page <= 1 -> sp.homeContent(false)
-                    else -> sp.categoryContent(recallType(apiLineId, typeId) ?: "", page.toString(), false, extend)
+                if (!keyword.isNullOrBlank()) {
+                    sp.searchContent(keyword, false)
+                } else {
+                    val tid = typeId?.let { recallType(apiLineId, it) }.orEmpty()
+                    sp.categoryContent(tid, page.toString(), false, extend)
                 }
             }.getOrNull().toJsonObject()
             val movies = parseMovieList(apiLineId, apiLine, raw)
