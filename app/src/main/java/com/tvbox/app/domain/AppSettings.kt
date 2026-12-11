@@ -21,6 +21,7 @@ data class AppSettings(
     val defaultIntroSkipSeconds: Int = 0,
     val introSkipOverrides: Map<String, Int> = emptyMap(),
     val tvSources: TvSourceSettings = TvSourceSettings(),
+    val liveEpgUrl: String = DEFAULT_LIVE_EPG_URL,
     val playbackBufferSettings: PlaybackBufferSettings = PlaybackBufferSettings(),
 )
 
@@ -183,3 +184,7 @@ object AiProviders {
 
     fun find(id: String): AiProvider = all.firstOrNull { it.id == id } ?: default
 }
+
+
+/** 默认 EPG 模板：{name}=频道名（URL 编码），{date}=yyyy-MM-dd。 */
+const val DEFAULT_LIVE_EPG_URL = "https://epg.cdn.loc.cc/?ch={name}&date={date}"
