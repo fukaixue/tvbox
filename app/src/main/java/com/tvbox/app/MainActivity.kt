@@ -35,6 +35,7 @@ import com.tvbox.app.data.DefaultAppUpdateRepository
 import com.tvbox.app.data.videoSourceCatalogRepository
 import com.tvbox.app.data.LocalTvSourceFileReader
 import com.tvbox.app.data.DefaultDoubanHotRepository
+import com.tvbox.app.data.DefaultMovieRepository
 import com.tvbox.app.data.HybridMovieRepository
 import com.tvbox.app.data.SharedAppSettingsRepository
 import com.tvbox.app.data.SharedDoubanHotCache
