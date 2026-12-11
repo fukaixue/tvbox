@@ -116,6 +116,13 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
             PagedMovies(page = page, pageCount = if (movies.isEmpty()) 1 else page + 1, total = movies.size, apiLine = apiLine, categories = emptyList(), movies = movies)
         }
 
+    override suspend fun getMoviesByTypeIds(
+        apiLineId: String,
+        page: Int,
+        typeIds: List<Int>,
+        filters: com.tvbox.app.domain.HomeCatalogFilters,
+    ): PagedMovies = getMovies(apiLineId, page, typeIds.firstOrNull(), null)
+
     override suspend fun getDetail(apiLineId: String, id: Int): Movie? = withContext(Dispatchers.IO) {
         val sp = spider(apiLineId) ?: return@withContext null
         val apiLine = apiLines.firstOrNull { it.id == apiLineId } ?: ApiLine(apiLineId, apiLineId, emptyList())
@@ -189,8 +196,8 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
                     // 需要 playerContent 解析：格式 flag$episodeId
                     url = runCatching {
                         val resolved = sp.playerContent(name, url, java.util.ArrayList()).toJsonObject()
-                        val parsed = resolved["play_url"]?.jsonPrimitive?.content.orEmpty().trim()
-                        if (resolved["parse"]?.jsonPrimitive?.content == "1") "" else parsed
+                        val parsed = resolved?.get("play_url")?.jsonPrimitive?.content.orEmpty().trim()
+                        if (resolved?.get("parse")?.jsonPrimitive?.content == "1") "" else parsed
                     }.getOrDefault("")
                 }
                 if (!url.startsWith("http")) null else PlayEpisode(title = title, url = url)
