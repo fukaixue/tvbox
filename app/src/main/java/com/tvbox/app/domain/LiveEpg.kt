@@ -41,16 +41,13 @@ object LiveEpg {
         val fmtRegex = Regex("""\$\{\((b|e)\)([^}]+)}""")
         if (!fmtRegex.containsMatchIn(template)) return null
         val body = template.trimStart('?')
+        var valid = true
         val filled = fmtRegex.replace(body) { m ->
-            val which = m.groupValues[1]
-            val fmt = m.groupValues[2]
-            val time = if (which == "b") program.start else program.end
-            try {
-                time.format(DateTimeFormatter.ofPattern(fmt))
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
+            val time = if (m.groupValues[1] == "b") program.start else program.end
+            val formatter = runCatching { DateTimeFormatter.ofPattern(m.groupValues[2]) }.getOrNull()
+            if (formatter == null) { valid = false; "" } else time.format(formatter)
         }
+        if (!valid) return null
         val separator = if (channelUrl.contains('?')) '&' else '?'
         return channelUrl + separator + filled
     }
