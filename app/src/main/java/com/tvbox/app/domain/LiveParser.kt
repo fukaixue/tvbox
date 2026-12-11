@@ -130,10 +130,8 @@ private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
                     val key = LiveChannelKey(group, metadata.channelName)
                     val lines = channels.getOrPut(key) { linkedMapOf() }
                     lines.putIfAbsent(route.requestKey, route.copy(name = "线路${lines.size + 1}"))
-                }
-                // 记录频道级 catchup 模板（供 EPG 回看使用）
-                if (metadata.catchup != null) {
-                    channelCatchup[key] = metadata.catchup
+                    // 记录频道级 catchup 模板（供 EPG 回看使用）
+                    if (metadata.catchup != null) channelCatchup[key] = metadata.catchup
                 }
             }
         }
