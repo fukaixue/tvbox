@@ -58,8 +58,7 @@ public class SpiderApi {
 
     public int getScreenOrientation() {
         try {
-            Activity activity = App.getInstance().getCurrentActivity();
-            Context context = activity == null ? App.getInstance() : activity;
+            Context context = App.getInstance();
             int orientation = context.getResources().getConfiguration().orientation;
             int rotation = Surface.ROTATION_0;
             WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
