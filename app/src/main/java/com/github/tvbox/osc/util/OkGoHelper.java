@@ -14,7 +14,6 @@ import okhttp3.OkHttpClient;
  * 原 osc 版还承载 picasso/danmu 等，引擎用不到的都裁掉了。
  */
 public class OkGoHelper {
-    public static okhttp3.dnsoverhttps.DnsOverHttps dnsOverHttps;
     private static OkHttpClient defaultClient;
     private static OkHttpClient noRedirectClient;
 
