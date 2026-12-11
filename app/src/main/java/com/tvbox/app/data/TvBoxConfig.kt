@@ -132,7 +132,7 @@ object TvBoxConfig {
     }
 
     private fun String.toUriHost(): String? =
-        runCatching { okhttp3.HttpUrl.get(this).host }.getOrNull()
+        substringAfter("//").substringBefore('/').substringBefore(':').takeIf { it.contains('.') }
 
     internal fun customVideoApiLineId(url: String): String =
         "custom_" + Integer.toUnsignedString(url.lowercase().hashCode(), 36)
