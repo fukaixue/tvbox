@@ -129,7 +129,6 @@ dependencies {
     implementation(project(":quickjs"))
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.14.1")
-    implementation("com.lzy.net:okgo:3.0.4")
     implementation("com.orhanobut:hawk:2.0.1")
     implementation("com.google.guava:guava:32.1.3-android")
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
