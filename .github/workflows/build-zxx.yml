@@ -1,0 +1,67 @@
+name: Build TVBox (EPG+Catchup)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '发布 Release'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Generate signing key
+        run: |
+          keytool -genkeypair -v -keyalg RSA -keysize 2048 -validity 10000 \
+            -keystore "$GITHUB_WORKSPACE/tvbox.jks" -alias tvbox \
+            -storepass tvbox123 -keypass tvbox123 \
+            -dname "CN=fukaixue"
+
+      - name: Inject signing config
+        run: |
+          cat >> gradle.properties <<EOF
+          TVBOX_RELEASE_STORE_FILE=$GITHUB_WORKSPACE/tvbox.jks
+          TVBOX_RELEASE_STORE_PASSWORD=tvbox123
+          TVBOX_RELEASE_KEY_ALIAS=tvbox
+          TVBOX_RELEASE_KEY_PASSWORD=tvbox123
+          EOF
+
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p apk
+          find app/build/outputs/apk/release -name "*.apk" -exec cp {} apk/ \;
+          ls -la apk/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tvbox-epg-catchup
+          path: apk/*.apk
+
+      - name: Publish release
+        if: ${{ inputs.publish }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: epg-v${{ github.run_number }}
+          name: EPG+Catchup build ${{ github.run_number }}
+          files: apk/*.apk
