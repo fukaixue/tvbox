@@ -15,7 +15,17 @@ public class App {
         }
     }
 
+    private static android.app.Activity currentActivity;
+
     public static Context getInstance() {
         return appContext;
+    }
+
+    public static android.app.Activity getCurrentActivity() {
+        return currentActivity;
+    }
+
+    public static void setCurrentActivity(android.app.Activity activity) {
+        currentActivity = activity;
     }
 }
