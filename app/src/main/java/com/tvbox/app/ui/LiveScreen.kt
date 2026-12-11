@@ -66,6 +66,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.tvbox.app.domain.LiveChannel
+import com.tvbox.app.domain.LiveChannelLine
+import com.tvbox.app.domain.LiveEpg
 import com.tvbox.app.domain.runLiveRecovery
 import com.tvbox.app.domain.DeviceMode
 import com.tvbox.app.ui.components.LoadingState
@@ -183,6 +185,8 @@ private fun LivePlayerScreen(
     BindPlaybackSession(session, player)
     var channelListVisible by remember { mutableStateOf(false) }
     var infoOpen by remember { mutableStateOf(false) }
+    var epgOpen by remember { mutableStateOf(false) }
+    var catchupOverride by remember(selectionId) { mutableStateOf<LiveChannelLine?>(null) }
     var restoreInfoFocus by remember { mutableStateOf(false) }
     val infoFocus = remember { FocusRequester() }
     var sourcePickerVisible by remember { mutableStateOf(false) }
@@ -264,7 +268,7 @@ private fun LivePlayerScreen(
         onDispose { player.release() }
     }
 
-    LaunchedEffect(player, selectionId, currentChannel, session.canPlay, retryId) {
+    LaunchedEffect(player, selectionId, currentChannel, session.canPlay, retryId, catchupOverride) {
         if (!session.canPlay) {
             player.stop()
             return@LaunchedEffect
@@ -276,7 +280,13 @@ private fun LivePlayerScreen(
             return latest.screen == TvScreen.Live && latest.liveSelectionId == selectionId &&
                 !latest.liveLoading && session.canPlay
         }
-        runLiveRecovery(
+        val overrideLine = catchupOverride
+        if (overrideLine != null) {
+            player.playLiveAttempt(
+                context, overrideLine, settings.playbackBufferSettings, false,
+                diagnostics.newLiveAttempt(), {},
+            )
+        } else runLiveRecovery(
             initialIndex = state.liveLineIndex.coerceIn(currentChannel.lines.indices),
             lineCount = currentChannel.lines.size,
             autoSwitch = settings.playbackAgentAutoSwitchEnabled,
@@ -288,7 +298,7 @@ private fun LivePlayerScreen(
                 diagnostics.newLiveAttempt(), onStable,
             )
         }
-        if (isCurrent()) failed = true
+        if (isCurrent() && catchupOverride == null) failed = true
     }
 
     LaunchedEffect(selectionId, state.liveLineIndex, retryId) {
@@ -511,9 +521,38 @@ private fun LivePlayerScreen(
                 },
                 onClose = if (isTelevision) null else ::closeChannelList,
                 onPlaybackInfo = ::openPlaybackInfo,
+                onOpenEpg = { epgOpen = true },
                 infoFocus = infoFocus,
                 modifier = channelPanelModifier,
             )
+            if (epgOpen) {
+                LiveEpgPanel(
+                    channel = currentChannel,
+                    epgUrlTemplate = currentChannel.epgTemplate
+                        ?.takeIf { it.isNotBlank() && it.contains("{name}") }
+                        ?: state.appSettings.liveEpgUrl,
+                    onCatchupSelected = { program ->
+                        val template = currentChannel.catchup
+                        val base = currentChannel.lines.getOrNull(state.liveLineIndex.coerceIn(currentChannel.lines.indices)) ?: currentChannel.lines.firstOrNull()
+                        val url = template?.let { LiveEpg.buildCatchupUrl(it, base?.url ?: "", program) }
+                        if (url != null) {
+                            catchupOverride = LiveChannelLine(
+                                name = "回看",
+                                url = url,
+                                headers = base?.headers ?: emptyMap(),
+                            )
+                            closeChannelList()
+                            epgOpen = false
+                            showPrompt("回看 ${program.start.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))} ${program.title}")
+                        } else {
+                            showPrompt("该频道不支持回看")
+                        }
+                    },
+                    onLiveSelected = {},
+                    onClose = { epgOpen = false },
+                    modifier = channelPanelModifier,
+                )
+            }
         }
         if (!isTelevision && mobileControlsVisible && !channelListVisible && !failed) {
             MobileLiveControls(
