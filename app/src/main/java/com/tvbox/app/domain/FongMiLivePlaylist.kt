@@ -11,6 +11,7 @@ internal data class FongMiLiveSource(
     val channels: List<LiveChannel>,
     val url: String = "",
     val headers: Map<String, String> = emptyMap(),
+    val epgTemplate: String? = null,
     val mimeType: String? = null,
 )
 
@@ -44,8 +45,10 @@ private fun JsonObject.toFongMiLiveSource(): FongMiLiveSource {
     val headers = streamHeaders()
     val groups = this["groups"] as? JsonArray
     val mimeType = liveMimeType()
-    return if (groups.isNullOrEmpty()) FongMiLiveSource(emptyList(), string("url"), headers, mimeType)
-    else FongMiLiveSource(readGroups(groups, headers, mimeType))
+    // FongMi 风格：lives[].epg 为节目单地址模板（如 https://epg.cdn.loc.cc/?ch={name}&date={date}）
+    val epg = string("epg").takeIf { it.isNotBlank() }
+    return if (groups.isNullOrEmpty()) FongMiLiveSource(emptyList(), string("url"), headers, mimeType, epg)
+    else FongMiLiveSource(readGroups(groups, headers, mimeType).map { it.copy(epgTemplate = epg) }, string("url"), headers, mimeType, epg)
 }
 
 private fun JsonObject.liveMimeType(): String? = when (val format = string("format").substringBefore(';').trim().lowercase()) {
