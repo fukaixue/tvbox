@@ -33,6 +33,7 @@ import com.tvbox.app.data.customAiConfigServer
 import com.tvbox.app.data.userAiRequestConfigOrNull
 import com.tvbox.app.data.videoApiConfigServer
 import com.tvbox.app.data.TvBoxConfig
+import com.tvbox.app.data.HybridMovieRepository
 import com.tvbox.app.data.normalizeTvSubscriptionUrl
 import com.tvbox.app.data.tvSourcePhoneForm
 import com.tvbox.app.data.getHomeCategoriesOrNull
@@ -297,6 +298,7 @@ data class TvBoxUiState(
 
 class TvBoxViewModel(
     private val repository: MovieRepository = DefaultMovieRepository(), // 默认参数保留，实际构造在 create()
+    private val spiderRepository: SpiderMovieRepository? get() = (repository as? HybridMovieRepository)?.spider
     private val doubanHotRepository: DoubanHotRepository = DefaultDoubanHotRepository(),
     private val liveRepository: LiveRepository = DefaultLiveRepository(),
     private val platformLiveRepository: PlatformLiveRepository = DefaultPlatformLiveRepository(),
@@ -1384,11 +1386,11 @@ class TvBoxViewModel(
                 return "该配置中未找到可用的接口（sites 为空）。"
             }
             if (imported.spiderSites.isNotEmpty()) {
-                spiderRepository.registerJar(imported.spiderJar)
-                spiderRepository.registerSites(imported.spiderSites)
+                spiderRepository?.registerJar(imported.spiderJar)
+                spiderRepository?.registerSites(imported.spiderSites)
             }
             val importedLines = imported.macLines + imported.spiderSites.map {
-                com.tvbox.app.domain.ApiLine(id = it.key, name = it.name, baseUrls = emptyList())
+                ApiLine(id = it.key, name = it.name, baseUrls = emptyList())
             }
             val currentSettings = _state.value.appSettings
             val merged = (currentSettings.customVideoApiLines + imported.macLines)
@@ -1417,14 +1419,14 @@ class TvBoxViewModel(
                     homeError = null,
                     videoApiConfigServerUrl = null,
                     videoApiConfigServerError = null,
-                    videoApiConfigSavedMessage = "已从配置导入 ${imported.size} 个接口（来自 $normalizedName）",
+                    videoApiConfigSavedMessage = "已从配置导入 ${imported.macLines.size + imported.spiderSites.size} 个接口（来自 $normalizedName）",
                 )
             }
             refreshHome()
             return null
         }
         val normalizedUrl = normalizeMacCmsApiUrl(apiUrl)
-            ?: return "请输入 http:// 或 https:// 开头的 MacCms 接口地址。
+            ?: return "请输入 http:// 或 https:// 开头的 MacCms 接口地址。"
         if (normalizedName.isBlank()) {
             return "接口名称需要填写。"
         }
