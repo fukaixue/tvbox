@@ -32,6 +32,7 @@ import com.tvbox.app.data.aiConfigServer
 import com.tvbox.app.data.customAiConfigServer
 import com.tvbox.app.data.userAiRequestConfigOrNull
 import com.tvbox.app.data.videoApiConfigServer
+import com.tvbox.app.data.SpiderMovieRepository
 import com.tvbox.app.data.TvBoxConfig
 import com.tvbox.app.data.HybridMovieRepository
 import com.tvbox.app.data.normalizeTvSubscriptionUrl
