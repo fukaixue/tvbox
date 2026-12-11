@@ -58,6 +58,10 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
         newSites.forEach { sites[it.key] = it }
     }
 
+    override fun updateCustomApiLines(customApiLines: List<ApiLine>) {
+        // Spider 站点由 registerSites/importFull 管理，此处忽略
+    }
+
     private fun spider(apiLineId: String): Spider? {
         val site = sites[apiLineId] ?: return null
         App.init(appContext)
