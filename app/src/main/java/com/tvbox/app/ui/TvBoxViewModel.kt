@@ -297,8 +297,8 @@ data class TvBoxUiState(
 }
 
 class TvBoxViewModel(
-    private val repository: MovieRepository = DefaultMovieRepository(), // 默认参数保留，实际构造在 create()
-    private val spiderRepository: SpiderMovieRepository? get() = (repository as? HybridMovieRepository)?.spider
+    private val repository: MovieRepository = DefaultMovieRepository(),
+    private val spiderRepository: SpiderMovieRepository? = (repository as? HybridMovieRepository)?.spider,
     private val doubanHotRepository: DoubanHotRepository = DefaultDoubanHotRepository(),
     private val liveRepository: LiveRepository = DefaultLiveRepository(),
     private val platformLiveRepository: PlatformLiveRepository = DefaultPlatformLiveRepository(),
@@ -1393,8 +1393,7 @@ class TvBoxViewModel(
                 ApiLine(id = it.key, name = it.name, baseUrls = emptyList())
             }
             val currentSettings = _state.value.appSettings
-            val merged = (currentSettings.customVideoApiLines + imported.macLines)
-                .distinctBy { it.id }
+            val merged = (currentSettings.customVideoApiLines + imported.macLines).distinctBy { it.id }
             val homeFirst = importedLines.first()
             val settings = currentSettings.copy(
                 homeApiLineId = homeFirst.id,
@@ -1419,7 +1418,7 @@ class TvBoxViewModel(
                     homeError = null,
                     videoApiConfigServerUrl = null,
                     videoApiConfigServerError = null,
-                    videoApiConfigSavedMessage = "已从配置导入 ${imported.macLines.size + imported.spiderSites.size} 个接口（来自 $normalizedName）",
+                    videoApiConfigSavedMessage = "已从配置导入 ${importedLines.size} 个接口（来自 $normalizedName）",
                 )
             }
             refreshHome()
