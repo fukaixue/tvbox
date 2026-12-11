@@ -80,15 +80,22 @@ private fun parseTxtLiveChannels(raw: String): List<LiveChannel> {
 
 private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
     val channels = linkedMapOf<LiveChannelKey, LinkedHashMap<LiveStreamRequest, LiveChannelLine>>()
+    val channelCatchup = linkedMapOf<LiveChannelKey, String>()
     var pendingChannel: M3uChannelMetadata? = null
     var legacyGroups = emptyList<String>()
     val headers = linkedMapOf<String, String>()
 
+    // m3u 头部（#EXTM3U 行）的 catchup 声明作为全局兜底，被频道级声明覆盖。
+    var globalCatchup: String? = null
     raw.lineSequence().forEach { rawLine ->
         val line = rawLine.trim()
         when {
+            line.startsWith("#EXTM3U", ignoreCase = true) -> {
+                globalCatchup = line.extractM3uAttribute("catchup-source")
+                    .takeIf { it.isNotBlank() }
+            }
             line.startsWith("#EXTINF:", ignoreCase = true) -> {
-                pendingChannel = line.toM3uChannelMetadata()
+                pendingChannel = line.toM3uChannelMetadata(globalCatchup)
                 if (pendingChannel?.groupName?.isNotEmpty() == true) legacyGroups = emptyList()
                 headers.clear()
             }
@@ -124,6 +131,10 @@ private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
                     val lines = channels.getOrPut(key) { linkedMapOf() }
                     lines.putIfAbsent(route.requestKey, route.copy(name = "线路${lines.size + 1}"))
                 }
+                // 记录频道级 catchup 模板（供 EPG 回看使用）
+                if (metadata.catchup != null) {
+                    channelCatchup[key] = metadata.catchup
+                }
             }
         }
     }
@@ -134,11 +145,12 @@ private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
             groupName = key.groupName,
             name = key.channelName,
             lines = lines.values.toList(),
+            catchup = channelCatchup[key],
         )
     }
 }
 
-private fun String.toM3uChannelMetadata(): M3uChannelMetadata? {
+private fun String.toM3uChannelMetadata(globalCatchup: String?): M3uChannelMetadata? {
     val displayName = substringAfter(',', missingDelimiterValue = "").trim()
     val channelName = extractM3uAttribute("tvg-name")
         .ifBlank { displayName }
@@ -164,6 +176,7 @@ private data class LiveChannelKey(
 private data class M3uChannelMetadata(
     val groupName: String,
     val channelName: String,
+    val catchup: String? = null,
 )
 
 private fun String.toLiveChannelLineOrNull(): LiveChannelLine? {
