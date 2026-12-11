@@ -79,6 +79,7 @@ internal fun LiveChannelMenu(
     onChannelSelected: (LiveChannel) -> Unit,
     onClose: (() -> Unit)?,
     onPlaybackInfo: () -> Unit,
+    onOpenEpg: (() -> Unit)? = null,
     infoFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -130,6 +131,9 @@ internal fun LiveChannelMenu(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("频道", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                onOpenEpg?.let {
+                    ControlButton("节目单", it)
+                }
                 if (canSwitchSource) {
                     val sourceName = catalog.sources.firstOrNull { it.id == sourceId }?.name ?: "全部频道"
                     ControlButton(
