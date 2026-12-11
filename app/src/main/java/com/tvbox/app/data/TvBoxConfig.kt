@@ -97,7 +97,7 @@ object TvBoxConfig {
         return result.takeUnless { it.isEmpty }
     }
 
-    private fun parseMultiRepo(root: JsonObject): ImportResult? {
+    private suspend fun parseMultiRepo(root: JsonObject): ImportResult? {
         val subUrls = mutableListOf<String>()
         root["urls"]?.jsonArray?.forEach { el ->
             runCatching { subUrls += el.jsonObject["sourceUrl"]?.jsonPrimitive?.content.orEmpty() }
