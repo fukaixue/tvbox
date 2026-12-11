@@ -125,14 +125,14 @@ object TvBoxConfig {
             val text = body.string()
             // 仿 jun：部分配置以 GBK 存储，UTF-8 解码出乱码时尝试 GBK
             if (text.contains('\uFFFD')) {
-                return runCatching { String(body.toByteArray(), Charsets.UTF_8) }.getOrDefault(text)
+                return runCatching { String(body.bytes(), Charsets.UTF_8) }.getOrDefault(text)
             }
             return text
         }
     }
 
     private fun String.toUriHost(): String? =
-        runCatching { okhttp3.HttpUrl.Companion.toHttpUrlOrNull() }.getOrNull()?.host
+        runCatching { okhttp3.HttpUrl.get(this).host }.getOrNull()
 
     internal fun customVideoApiLineId(url: String): String =
         "custom_" + Integer.toUnsignedString(url.lowercase().hashCode(), 36)
