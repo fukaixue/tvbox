@@ -35,7 +35,7 @@ import com.tvbox.app.data.DefaultAppUpdateRepository
 import com.tvbox.app.data.videoSourceCatalogRepository
 import com.tvbox.app.data.LocalTvSourceFileReader
 import com.tvbox.app.data.DefaultDoubanHotRepository
-import com.tvbox.app.data.DefaultMovieRepository
+import com.tvbox.app.data.HybridMovieRepository
 import com.tvbox.app.data.SharedAppSettingsRepository
 import com.tvbox.app.data.SharedDoubanHotCache
 import com.tvbox.app.data.SharedHistoryRepository
@@ -457,7 +457,7 @@ private class TvBoxViewModelFactory(
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return TvBoxViewModel(
-            repository = DefaultMovieRepository(),
+            repository = HybridMovieRepository(activity.applicationContext),
             doubanHotRepository = DefaultDoubanHotRepository(
                 cache = SharedDoubanHotCache(activity.applicationContext),
             ),
