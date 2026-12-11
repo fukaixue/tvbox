@@ -78,6 +78,10 @@ data class LiveChannel(
     val groupName: String,
     val name: String,
     val lines: List<LiveChannelLine>,
+    /** catchup 回看模板（来自 m3u #EXTM3U 头部或 #EXTINF 频道级声明），如 ?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss} */
+    val catchup: String? = null,
+    /** 节目单（EPG）地址模板，来自直播源 lives[].epg，如 https://epg.cdn.loc.cc/?ch={name}&date={date}。优先于全局设置。 */
+    val epgTemplate: String? = null,
 )
 
 @Serializable
