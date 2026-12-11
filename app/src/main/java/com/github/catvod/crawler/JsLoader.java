@@ -10,7 +10,6 @@ import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.MD5;
 
 import com.github.catvod.crawler.js.JsSpider;
-import com.lzy.okgo.OkGo;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -112,7 +111,7 @@ public class JsLoader {
             }
         }
         try {
-            Response response = OkGo.<File>get(jar).execute();
+            Response response = new okhttp3.OkHttpClient().newCall(new okhttp3.Request.Builder().url(jar).build()).execute();
             InputStream is = response.body().byteStream();
             OutputStream os = new FileOutputStream(cache);
             try {
