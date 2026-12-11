@@ -7,6 +7,7 @@ import com.tvbox.app.domain.AppSettings
 import com.tvbox.app.domain.CustomAiConfig
 import com.tvbox.app.domain.DeviceMode
 import com.tvbox.app.domain.CustomVideoApiLine
+import com.tvbox.app.domain.DEFAULT_LIVE_EPG_URL
 import com.tvbox.app.domain.PlaybackBufferSettings
 import com.tvbox.app.domain.TvSourceSettings
 import com.tvbox.app.domain.TvFontScale
@@ -66,6 +67,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
                 json.decodeFromString<PlaybackBufferSettings>(prefs.getString(KEY_PLAYBACK_BUFFER_SETTINGS, "{}").orEmpty())
                     .normalized()
             }.getOrDefault(PlaybackBufferSettings()),
+            liveEpgUrl = prefs.getString(KEY_LIVE_EPG_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_LIVE_EPG_URL,
         )
     }
 
@@ -92,6 +94,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putInt(KEY_INTRO_SKIP_DEFAULT, settings.defaultIntroSkipSeconds.coerceIn(0, MAX_INTRO_SKIP_SECONDS))
             .putString(KEY_INTRO_SKIP_OVERRIDES, json.encodeToString(settings.introSkipOverrides))
             .putString(KEY_TV_SOURCES, json.encodeToString(settings.tvSources))
+            .putString(KEY_LIVE_EPG_URL, settings.liveEpgUrl)
             .apply()
         settings
     }
@@ -138,5 +141,6 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_INTRO_SKIP_DEFAULT = "intro_skip_default_seconds"
         const val KEY_INTRO_SKIP_OVERRIDES = "intro_skip_movie_overrides"
         const val KEY_TV_SOURCES = "tv_sources"
+        const val KEY_LIVE_EPG_URL = "live_epg_url"
     }
 }
