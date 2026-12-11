@@ -1390,9 +1390,9 @@ class TvBoxViewModel(
                 spiderRepository?.registerJar(imported.spiderJar)
                 spiderRepository?.registerSites(imported.spiderSites)
             }
-            val importedLines = imported.macLines + imported.spiderSites.map {
-                ApiLine(id = it.key, name = it.name, baseUrls = emptyList())
-            }
+            val importedLines: List<ApiLine> =
+                imported.macLines.map { ApiLine(id = it.id, name = it.name, baseUrls = it.baseUrls) } +
+                    imported.spiderSites.map { ApiLine(id = it.key, name = it.name, baseUrls = emptyList()) }
             val currentSettings = _state.value.appSettings
             val merged = (currentSettings.customVideoApiLines + imported.macLines).distinctBy { it.id }
             val homeFirst = importedLines.first()
