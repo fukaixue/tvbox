@@ -28,7 +28,7 @@ public class FileUtils {
                 dir.getAbsolutePath(), null, App.getInstance().getClassLoader());
             return name;
         } catch (Throwable th) {
-            LOG.e("loadModule", th);
+            LOG.e("loadModule:" + th);
             return null;
         }
     }
@@ -53,7 +53,7 @@ public class FileUtils {
             out.write(data);
             out.close();
         } catch (Throwable th) {
-            LOG.e("setCacheByte", th);
+            LOG.e("setCacheByte:" + th);
         }
     }
 
