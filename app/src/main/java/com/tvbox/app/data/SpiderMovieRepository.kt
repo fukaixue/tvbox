@@ -4,13 +4,10 @@ import android.content.Context
 import com.github.catvod.crawler.JarLoader
 import com.github.catvod.crawler.JsLoader
 import com.github.catvod.crawler.Spider
-import com.github.catvod.osc.base.App
+import com.github.tvbox.osc.base.App
 import com.tvbox.app.domain.ApiLine
 import com.tvbox.app.domain.Category
 import com.tvbox.app.domain.Movie
-import com.tvbox.app.domain.MovieDetailUpdate
-import com.tvbox.app.domain.MovieRepository
-import com.tvbox.app.domain.MultiSourceSearchUpdate
 import com.tvbox.app.domain.PagedMovies
 import com.tvbox.app.domain.PlayEpisode
 import com.tvbox.app.domain.PlaySource
@@ -64,16 +61,14 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
     private fun spider(apiLineId: String): Spider? {
         val site = sites[apiLineId] ?: return null
         App.init(appContext)
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                if (site.api.endsWith(".js", true)) {
-                    jsLoader.getSpider(site.key, site.api, site.ext ?: "", site.jar ?: "")
-                } else {
-                    val cls = site.api.removePrefix("csp_")
-                    jarLoader.getSpider(site.key, "csp_$cls", site.ext ?: "", site.jar ?: "")
-                }
-            }.getOrNull()?.takeIf { it.javaClass.name != Spider::class.java.name } // SpiderNull 过滤
-        }
+        return runCatching {
+            if (site.api.endsWith(".js", true)) {
+                jsLoader.getSpider(site.key, site.api, site.ext ?: "", site.jar ?: "")
+            } else {
+                val cls = site.api.removePrefix("csp_")
+                jarLoader.getSpider(site.key, "csp_$cls", site.ext ?: "", site.jar ?: "")
+            }
+        }.getOrNull()?.takeIf { it.javaClass != Spider::class.java } // SpiderNull 过滤
     }
 
     // ---- id 映射 ----
@@ -109,11 +104,12 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
             val apiLine = apiLines.firstOrNull { it.id == apiLineId } ?: ApiLine(apiLineId, apiLineId, emptyList())
             if (sp == null) return@withContext PagedMovies(page, 1, 0, apiLine, emptyList(), emptyList())
             val raw = runCatching {
+                val extend = java.util.HashMap<String, String>()
                 when {
                     !keyword.isNullOrBlank() -> sp.searchContent(keyword, false)
-                    typeId != null -> sp.categoryContent(recallType(apiLineId, typeId) ?: "", page.toString(), false, "")
+                    typeId != null -> sp.categoryContent(recallType(apiLineId, typeId) ?: "", page.toString(), false, extend)
                     page <= 1 -> sp.homeContent(false)
-                    else -> sp.categoryContent(recallType(apiLineId, typeId) ?: "", page.toString(), false, "")
+                    else -> sp.categoryContent(recallType(apiLineId, typeId) ?: "", page.toString(), false, extend)
                 }
             }.getOrNull().toJsonObject()
             val movies = parseMovieList(apiLineId, apiLine, raw)
@@ -124,7 +120,7 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
         val sp = spider(apiLineId) ?: return@withContext null
         val apiLine = apiLines.firstOrNull { it.id == apiLineId } ?: ApiLine(apiLineId, apiLineId, emptyList())
         val vodId = recallVod(apiLineId, id) ?: return@withContext null
-        val root = runCatching { sp.detailContent(vodId).toJsonObject() }.getOrNull() ?: return@withContext null
+        val root = runCatching { sp.detailContent(java.util.Collections.singletonList(vodId)).toJsonObject() }.getOrNull() ?: return@withContext null
         parseMovieList(apiLineId, apiLine, root).firstOrNull()
     }
 
@@ -138,7 +134,7 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
     }
 
     // ---- 解析 ----
-    private fun parseMovieList(apiLineId: String, apiLine: ApiLine, root: JsonObject?): List<Movie> {
+    private suspend fun parseMovieList(apiLineId: String, apiLine: ApiLine, root: JsonObject?): List<Movie> {
         val list = root?.get("list")?.jsonArray ?: return emptyList()
         val types = root["class"]?.jsonArray
         return list.mapNotNull { el ->
@@ -192,7 +188,7 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
                 if (!url.startsWith("http")) {
                     // 需要 playerContent 解析：格式 flag$episodeId
                     url = runCatching {
-                        val resolved = sp.playerContent(name, url).toJsonObject()
+                        val resolved = sp.playerContent(name, url, java.util.ArrayList()).toJsonObject()
                         val parsed = resolved["play_url"]?.jsonPrimitive?.content.orEmpty().trim()
                         if (resolved["parse"]?.jsonPrimitive?.content == "1") "" else parsed
                     }.getOrDefault("")
@@ -203,11 +199,12 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
         }.filter { it.episodes.isNotEmpty() }
     }
 
-    private fun String.toJsonObject(): JsonObject? =
-        runCatching { json.parseToJsonElement(trim()) }.getOrNull()
-            ?.let { it as? JsonObject }
-            ?: runCatching { // 包一层 {list:[...]} 的数组响应
-                val arr = json.parseToJsonElement(trim()).jsonArray
-                JsonObject(mapOf("list" to arr))
-            }.getOrNull()
+    private fun String?.toJsonObject(): JsonObject? {
+        val t = this?.trim().orEmpty()
+        if (t.isEmpty()) return null
+        val el = runCatching { json.parseToJsonElement(t) }.getOrNull() ?: return null
+        return (el as? JsonObject) ?: runCatching { // 包一层 {list:[...]} 的数组响应
+            JsonObject(mapOf("list" to el.jsonArray))
+        }.getOrNull()
+    }
 }
