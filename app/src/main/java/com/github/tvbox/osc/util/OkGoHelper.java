@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient;
  * 原 osc 版还承载 picasso/danmu 等，引擎用不到的都裁掉了。
  */
 public class OkGoHelper {
+    public static okhttp3.dnsoverhttps.DnsOverHttps dnsOverHttps;
     private static OkHttpClient defaultClient;
     private static OkHttpClient noRedirectClient;
 
@@ -52,7 +53,7 @@ public class OkGoHelper {
         return noRedirectClient;
     }
 
-    public static okhttp3.ProxySelector proxySelector() {
+    public static java.net.ProxySelector proxySelector() {
         return ProxySelectorNoop.INSTANCE;
     }
 
@@ -60,11 +61,12 @@ public class OkGoHelper {
         return null;
     }
 
-    private static final class ProxySelectorNoop extends okhttp3.ProxySelector {
+    private static final class ProxySelectorNoop extends java.net.ProxySelector {
         static final ProxySelectorNoop INSTANCE = new ProxySelectorNoop();
         @Override public java.util.List<java.net.Proxy> select(java.net.URI uri) {
             return java.util.Collections.singletonList(java.net.Proxy.NO_PROXY);
         }
         @Override public void connectFailed(java.net.URI uri, java.net.SocketAddress sa, java.io.IOException ioe) { }
+        static { }
     }
 }
