@@ -51,7 +51,7 @@ internal class PhoneFormServer(
     private val scope = CoroutineScope(
         parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]) + Dispatchers.IO,
     )
-    private val clients = ConcurrentHashMap.newKeySet<Socket>()
+    private val clients = java.util.Collections.newSetFromMap(ConcurrentHashMap<Socket, Boolean>())
     private val closed = AtomicBoolean(false)
     private val claimed = AtomicBoolean(false)
     private val accepted = AtomicBoolean(false)
