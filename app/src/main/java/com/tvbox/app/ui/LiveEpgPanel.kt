@@ -3,7 +3,9 @@ package com.tvbox.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,14 +39,19 @@ internal fun LiveEpgPanel(
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
+    var selectedDate by remember(channel.name) { mutableStateOf(LocalDate.now()) }
+    val epgCache = remember(channel.name) { mutableMapOf<LocalDate, List<LiveEpgProgram>>() }
     var programs by remember(channel.name) { mutableStateOf<List<LiveEpgProgram>?>(null) }
     val template = epgUrlTemplate?.takeIf { it.contains("{name}") }
 
-    LaunchedEffect(channel.name, template) {
-        programs = null
-        programs = if (template == null) emptyList() else {
-            runCatching { LiveEpg.fetch(template, channel.name, LocalDate.now()) }.getOrDefault(emptyList())
+    suspend fun loadPrograms(date: LocalDate): List<LiveEpgProgram> =
+        if (template == null) emptyList()
+        else epgCache.getOrPut(date) {
+            runCatching { LiveEpg.fetch(template, channel.name, date) }.getOrDefault(emptyList())
         }
+
+    LaunchedEffect(channel.name, template, selectedDate) {
+        programs = loadPrograms(selectedDate)
     }
 
     Surface(
@@ -67,6 +74,40 @@ internal fun LiveEpgPanel(
             }
             Text(channel.name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF9EE8B7))
             Spacer(Modifier.height(8.dp))
+            if (template != null) {
+                val dates = remember { (13 downTo 0).map { LocalDate.now().minusDays(it.toLong()) } }
+                val listState = rememberLazyListState()
+                LaunchedEffect(channel.name) { listState.scrollToItem(dates.size - 1) }
+                LazyRow(
+                    Modifier.fillMaxWidth(),
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    itemsIndexed(dates) { _, date ->
+                        val selected = date == selectedDate
+                        val label = when (date) {
+                            LocalDate.now() -> "今天"
+                            LocalDate.now().minusDays(1) -> "昨天"
+                            else -> date.format(DateTimeFormatter.ofPattern("M/d EEE"))
+                        }
+                        Text(
+                            label,
+                            Modifier
+                                .clickable { selectedDate = date }
+                                .background(
+                                    if (selected) Color(0xFF9ECFE8) else Color(0xFF1C2422),
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) Color(0xFF101514) else Color(0xFFB8BFC4),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             when {
                 template == null -> EpgHint("未配置 EPG 地址")
                 programs == null -> EpgHint("正在加载节目单…")
