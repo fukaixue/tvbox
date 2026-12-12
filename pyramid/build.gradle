@@ -15,7 +15,6 @@ android {
                 install "lxml"
                 install "pyquery==2.0.2"
                 install "requests"
-                install "jsonpath"
                 install "cachetools"
                 install 'pycryptodome'
                 install 'beautifulsoup4'
