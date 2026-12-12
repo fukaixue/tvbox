@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.library'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.undcover.freedom.pyramid'
+    compileSdk 36
+
+    defaultConfig {
+        minSdkVersion 23
+        python {
+            buildPython("python3")
+            pip {
+                install "lxml"
+                install "ujson"
+                install "pyquery==2.0.2"
+                install "requests"
+                install "jsonpath"
+                install "cachetools"
+                install 'pycryptodome'
+                install 'beautifulsoup4'
+            }
+        }
+    }
+
+    ndk {
+        abiFilters 'armeabi-v7a', 'arm64-v8a'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            setRoot "src/main"
+            python.srcDirs = ["src/python"]
+        }
+    }
+}
+
+dependencies {
+}

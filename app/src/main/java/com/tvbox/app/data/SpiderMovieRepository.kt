@@ -42,6 +42,7 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
 
     private val jarLoader = JarLoader()
     private val jsLoader = JsLoader()
+    private val pyLoader = com.github.catvod.crawler.pyLoader()
     private val sites = ConcurrentHashMap<String, SpiderSite>()
     private val vodIdMap = ConcurrentHashMap<String, String>()   // "line|movieHash" -> vod_id
     private val typeIdMap = ConcurrentHashMap<String, String>()  // "line|typeHash"  -> type_id
@@ -66,7 +67,9 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
         val site = sites[apiLineId] ?: return null
         App.init(appContext)
         return runCatching {
-            if (site.api.endsWith(".js", true)) {
+            if (site.api.endsWith(".py", true)) {
+                pyLoader.getSpider(site.key, site.api, site.ext ?: "")
+            } else if (site.api.endsWith(".js", true)) {
                 jsLoader.getSpider(site.key, site.api, site.ext ?: "", site.jar ?: "")
             } else {
                 val cls = site.api.removePrefix("csp_")

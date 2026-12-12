@@ -19,4 +19,5 @@ dependencyResolutionManagement {
 rootProject.name = "TVBox"
 include(":app")
 include(":quickjs")
+include(":pyramid")
 

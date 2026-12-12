@@ -129,6 +129,7 @@ dependencies {
     implementation(libs.zxing.core)
     // ---- Spider 引擎（移植自 jun/q215613905 TVBoxOS）----
     implementation(project(":quickjs"))
+    implementation(project(":pyramid"))
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.14.1")
     implementation("com.orhanobut:hawk:2.0.1")
