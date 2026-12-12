@@ -71,7 +71,7 @@ internal fun resolveRelativeTvPlaylist(config: File, address: String): File? {
     val relative = uri.path?.takeIf { it.isNotEmpty() && !it.startsWith('/') && it.none(Char::isISOControl) } ?: return null
     val folder = config.canonicalFile.parentFile ?: return null
     val file = File(folder, relative).canonicalFile
-    return file.takeIf { it.isTvPlaylistPath() && it.toPath().startsWith(folder.toPath()) }
+    return file.takeIf { it.isTvPlaylistPath() && (it.path == folder.path || it.path.startsWith(folder.path + File.separator)) }
 }
 
 internal class LocalTvPathPermissionRequired : IOException("读取该路径需要文件访问权限。你也可以用系统文件选择器重新选择。")
