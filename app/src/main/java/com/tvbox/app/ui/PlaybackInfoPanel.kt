@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.media3.common.util.UnstableApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,7 @@ internal fun PlaybackInfoDialog(diagnostics: PlaybackDiagnostics?, mode: VideoDe
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 internal fun PlaybackInfoContent(
     diagnostics: PlaybackDiagnostics?,
