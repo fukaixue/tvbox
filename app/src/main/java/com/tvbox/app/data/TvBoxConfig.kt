@@ -82,15 +82,21 @@ object TvBoxConfig {
                     name = name,
                     baseUrl = baseUrl,
                 )
-            } else if (type == 3 && api.startsWith("csp_") && !seen.add("s:$name")) {
-                // 爬虫源：key = name（jun 的 siteKey 约定）
-                spiderSites += SpiderSite(
-                    key = name,
-                    name = name,
-                    api = api,
-                    ext = obj["ext"]?.toString()?.takeIf { it != "null" },
-                    jar = jar,
-                )
+            } else if (type == 3 && seen.add("s:$name")) {
+                // 爬虫源：key = name（jun 的 siteKey 约定）。
+                // csp_ 走 jar（DexClassLoader）；.js 走 QuickJS（drpy 生态）；.py 仅注册占位，运行时待接入。
+                val isJar = api.startsWith("csp_")
+                val isJs = api.endsWith(".js", true)
+                val isPy = api.endsWith(".py", true)
+                if (isJar || isJs || isPy) {
+                    spiderSites += SpiderSite(
+                        key = name,
+                        name = name,
+                        api = api,
+                        ext = obj["ext"]?.toString()?.takeIf { it != "null" },
+                        jar = jar,
+                    )
+                }
             }
         }
         val result = ImportResult(macLines, spiderSites, mainJar)
