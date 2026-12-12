@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
@@ -58,8 +59,10 @@ class UpdateDownloadService : Service() {
         val sha = intent.getStringExtra("sha").orEmpty()
         states[path] = AppDownloadStatus(total = size)
         try {
-            getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL, "应用更新下载", NotificationManager.IMPORTANCE_LOW))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel(CHANNEL, "应用更新下载", NotificationManager.IMPORTANCE_LOW))
+            }
             startForeground(NOTIFICATION_ID, notification(0, size))
         } catch (error: Exception) {
             Log.e("TVBoxUpdate", "Unable to start foreground download", error)
