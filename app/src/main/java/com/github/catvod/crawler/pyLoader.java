@@ -86,7 +86,7 @@ public class pyLoader implements IPyLoader {
 
     private PythonLoader getPythonLoader() {
         if (pythonLoader == null) {
-            pythonLoader = PythonLoader.getInstance().setApplication(App.getInstance());
+            pythonLoader = PythonLoader.getInstance().setApplication((android.app.Application) App.getInstance().getApplicationContext());
         }
         return pythonLoader;
     }
