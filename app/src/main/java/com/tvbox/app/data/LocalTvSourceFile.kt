@@ -50,7 +50,7 @@ internal fun normalizeLocalTvSourcePath(value: String): String? {
 internal fun resolveLocalTvSourceFile(path: String, roots: List<File>): File {
     val normalized = normalizeLocalTvSourcePath(path) ?: throw IOException(LOCAL_TV_SOURCE_PATH_HINT)
     val file = File(normalized).canonicalFile
-    if (!file.isTvPlaylistPath() || roots.none { file.toPath().startsWith(it.canonicalFile.toPath()) }) {
+    if (!file.isTvPlaylistPath() || roots.none { val root = it.canonicalFile.path; file.path == root || file.path.startsWith(root + File.separator) }) {
         throw IOException("请选择电视共享存储或 U 盘中的播放列表。")
     }
     return file
