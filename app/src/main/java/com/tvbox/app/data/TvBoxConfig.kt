@@ -69,31 +69,40 @@ object TvBoxConfig {
             val obj = runCatching { element.jsonObject }.getOrNull() ?: continue
             val type = obj["type"]?.jsonPrimitive?.content?.toIntOrNull() ?: continue
             val api = obj["api"]?.jsonPrimitive?.content?.trim().orEmpty()
-            val name = obj["name"]?.jsonPrimitive?.content?.trim().orEmpty().ifBlank { continue }
+            // 规范要求 key 必填且唯一；name 只是显示名，可能缺失或重复
+            val siteKey = obj["key"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val name = obj["name"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val displayName = name.ifBlank { siteKey }
+            if (siteKey.isBlank()) continue
             val jar = obj["jar"]?.jsonPrimitive?.content?.trim()?.substringBefore(';')
                 ?.takeIf { it.startsWith("http") } ?: mainJar
             if (type == 0 || type == 1) {
                 if (!api.startsWith("http://", true) && !api.startsWith("https://", true)) continue
-                if (api.endsWith(".js") || api.endsWith(".py")) continue
+                if (api.contains(".js") || api.contains(".py")) continue
                 val baseUrl = api.trimEnd('/')
                 if (!seen.add("m:$" + baseUrl.lowercase())) continue
                 macLines += CustomVideoApiLine(
                     id = customVideoApiLineId(baseUrl),
-                    name = name,
+                    name = displayName,
                     baseUrl = baseUrl,
                 )
-            } else if (type == 3 && seen.add("s:$name")) {
-                // 爬虫源：key = name（jun 的 siteKey 约定）。
-                // csp_ 走 jar（DexClassLoader）；.js 走 QuickJS（drpy 生态）；.py 仅注册占位，运行时待接入。
+            } else if (type == 3 && seen.add("s:$siteKey")) {
+                // 爬虫源：key = 配置的 key（唯一）；对齐 TVBoxOS getCSP 的判定用 contains。
+                // csp_ 走 jar（DexClassLoader）；.js 走 QuickJS（drpy 生态）；.py 走 chaquopy（API 24+）。
                 val isJar = api.startsWith("csp_")
-                val isJs = api.endsWith(".js", true)
-                val isPy = api.endsWith(".py", true)
+                val isJs = api.contains(".js")
+                val isPy = api.contains(".py")
                 if (isJar || isJs || isPy) {
+                    // 字符串型 ext 必须去 JSON 引号（对齐 TVBoxOS safeJsonString），对象/数组保留原样
+                    val ext = obj["ext"]?.let { el ->
+                        val prim = el as? kotlinx.serialization.json.JsonPrimitive
+                        if (prim != null && prim.isString) prim.content else el.toString()
+                    }?.takeIf { it != "null" && it.isNotBlank() }
                     spiderSites += SpiderSite(
-                        key = name,
-                        name = name,
+                        key = siteKey,
+                        name = displayName,
                         api = api,
-                        ext = obj["ext"]?.toString()?.takeIf { it != "null" },
+                        ext = ext,
                         jar = jar,
                     )
                 }
