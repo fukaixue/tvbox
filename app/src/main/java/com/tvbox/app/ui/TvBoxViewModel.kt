@@ -1299,9 +1299,13 @@ class TvBoxViewModel(
                     ) {
                         PhoneFormSubmission.Inactive("电视已离开此配置会话，请重新扫码。")
                     } else {
-                        applyCustomVideoApiFromPhone(submittedName, submittedUrl)?.let {
-                            PhoneFormSubmission.Invalid(it)
-                        } ?: PhoneFormSubmission.Accepted
+                        try {
+                            applyCustomVideoApiFromPhone(submittedName, submittedUrl)?.let {
+                                PhoneFormSubmission.Invalid(it)
+                            } ?: PhoneFormSubmission.Accepted
+                        } catch (error: Exception) {
+                            PhoneFormSubmission.Invalid("导入失败：${error.message ?: error.javaClass.simpleName}，请检查订阅地址后重试。")
+                        }
                     }
                 }
             },
@@ -1387,7 +1391,9 @@ class TvBoxViewModel(
                 return "该配置中未找到可用的接口（sites 为空）。"
             }
             if (imported.spiderSites.isNotEmpty()) {
-                spiderRepository?.registerJar(imported.spiderJar)
+                runCatching { spiderRepository?.registerJar(imported.spiderJar) }
+                    .onFailure { android.util.Log.w("TvBoxImport", "spider jar load failed", it) }
+                spiderRepository?.registerSites(imported.spiderSites)
                 spiderRepository?.registerSites(imported.spiderSites)
             }
             val importedLines: List<ApiLine> =

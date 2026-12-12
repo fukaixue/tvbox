@@ -42,7 +42,9 @@ internal fun LiveEpgPanel(
     var selectedDate by remember(channel.name) { mutableStateOf(LocalDate.now()) }
     val epgCache = remember(channel.name) { mutableMapOf<LocalDate, List<LiveEpgProgram>>() }
     var programs by remember(channel.name) { mutableStateOf<List<LiveEpgProgram>?>(null) }
+    // m3u 未声明 url-tvg 时回退到默认 EPG 服务（实测可用，diyp JSON 协议）。
     val template = epgUrlTemplate?.takeIf { it.contains("{name}") }
+        ?: LiveEpg.DEFAULT_TEMPLATE.takeIf { channel.catchup != null }
 
     suspend fun loadPrograms(date: LocalDate): List<LiveEpgProgram> =
         if (template == null) emptyList()

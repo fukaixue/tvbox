@@ -106,7 +106,7 @@ private suspend fun <T> fetchTvPlaylist(
     client: OkHttpClient,
     read: (Response) -> T,
 ): T = suspendCancellableCoroutine { continuation ->
-    val call = client.newCall(Request.Builder().url(url).build())
+    val call = client.newCall(Request.Builder().url(url).header("User-Agent", LIVE_UA).build())
     continuation.invokeOnCancellation { call.cancel() }
     call.enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {
@@ -212,6 +212,8 @@ private fun decodeTvPlaylist(bytes: ByteArray, charset: Charset): String? = try 
 }
 
 private val gb18030 = Charset.forName("GB18030")
+internal const val LIVE_UA = "AptvPlayer-UA"
+
 private val liveClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(20, TimeUnit.SECONDS)

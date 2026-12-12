@@ -30,6 +30,9 @@ data class LiveEpgProgram(
  * 模板示例：https://epg.cdn.loc.cc/?ch={name}&date={date}
  */
 object LiveEpg {
+    /** m3u 未声明 EPG 地址时的默认节目单服务。 */
+    const val DEFAULT_TEMPLATE = "https://epg.cdn.loc.cc/?ch={name}&date={date}"
+
     /** 支持的占位符：{name} 频道名，{date} yyyy-MM-dd 日期。 */
     fun resolveUrl(template: String, channelName: String, date: LocalDate): String =
         template
@@ -81,7 +84,7 @@ object LiveEpg {
         val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         connection.connectTimeout = 10_000
         connection.readTimeout = 10_000
-        connection.setRequestProperty("User-Agent", "okhttp/3.15")
+        connection.setRequestProperty("User-Agent", com.tvbox.app.data.LIVE_UA)
         try {
             connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
