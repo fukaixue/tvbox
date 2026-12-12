@@ -68,7 +68,12 @@ class SpiderMovieRepository(private val appContext: Context) : MovieRepository {
         App.init(appContext)
         return runCatching {
             if (site.api.endsWith(".py", true)) {
-                pyLoader.getSpider(site.key, site.api, site.ext ?: "")
+                // chaquopy 要求 API 24+；Android 6 上降级为空源，避免崩溃
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    pyLoader.getSpider(site.key, site.api, site.ext ?: "")
+                } else {
+                    null
+                }
             } else if (site.api.endsWith(".js", true)) {
                 jsLoader.getSpider(site.key, site.api, site.ext ?: "", site.jar ?: "")
             } else {
