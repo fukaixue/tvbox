@@ -48,3 +48,9 @@ android {
 
 dependencies {
 }
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+    }
+}
