@@ -138,7 +138,12 @@ class UpdateDownloadService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         activePath?.let { states[it] = AppDownloadStatus(error = "后台下载超时，请回到应用重试") }
         job?.cancel()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
         stopSelf()
     }
 
