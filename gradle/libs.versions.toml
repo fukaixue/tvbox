@@ -15,8 +15,10 @@ tvFoundation = "1.0.0"
 tvMaterial = "1.1.0"
 zxing = "3.5.3"
 junit = "4.13.2"
+desugar = "2.1.5"
 
 [libraries]
+android-tools-desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }

@@ -43,7 +43,7 @@ android {
 
     defaultConfig {
         applicationId = "com.tvbox.app"
-        minSdk = 28
+        minSdk = 23
         targetSdk = 36
         versionCode = 10406
         versionName = "1.4.6"
@@ -88,6 +88,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlin {
@@ -104,6 +105,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.android.tools.desugar.jdk.libs)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
