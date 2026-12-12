@@ -12,3 +12,6 @@ signing/
 # Python acceptance tooling caches
 __pycache__/
 *.py[cod]
+lint*.zip
+lint-logs*/
+lint[0-9]*/
