@@ -53,7 +53,7 @@ internal fun PlaybackInfoDialog(diagnostics: PlaybackDiagnostics?, mode: VideoDe
     }
 }
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun PlaybackInfoContent(
     diagnostics: PlaybackDiagnostics?,
