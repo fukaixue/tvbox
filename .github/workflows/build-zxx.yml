@@ -30,12 +30,18 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Generate signing key
+      - name: Restore fixed signing key (or generate a temporary one)
         run: |
-          keytool -genkeypair -v -keyalg RSA -keysize 2048 -validity 10000 \
-            -keystore "$GITHUB_WORKSPACE/tvbox.jks" -alias tvbox \
-            -storepass tvbox123 -keypass tvbox123 \
-            -dname "CN=fukaixue"
+          if [ -n "$TVBOX_KEYSTORE_BASE64" ]; then
+            echo "$TVBOX_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/tvbox.jks"
+            echo "Using fixed keystore from secret"
+          else
+            echo "TVBOX_KEYSTORE_BASE64 not set; generating a TEMPORARY key (installs will not upgrade!)"
+            keytool -genkeypair -v -keyalg RSA -keysize 2048 -validity 10000 \
+              -keystore "$GITHUB_WORKSPACE/tvbox.jks" -alias tvbox \
+              -storepass tvbox123 -keypass tvbox123 \
+              -dname "CN=fukaixue"
+          fi
 
       - name: Inject signing config
         run: |
@@ -47,6 +53,8 @@ jobs:
           EOF
 
       - name: Build release APK
+        env:
+          TVBOX_KEYSTORE_BASE64: ${{ secrets.TVBOX_KEYSTORE_BASE64 }}
         run: |
           chmod +x gradlew
           ./gradlew app:assembleRelease --no-daemon --stacktrace
