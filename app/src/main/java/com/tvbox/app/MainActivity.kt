@@ -7,6 +7,7 @@ import android.util.Log
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN &&
             event.repeatCount > 0 && viewModel.state.value.screen == com.tvbox.app.ui.TvScreen.Home
