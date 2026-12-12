@@ -121,7 +121,12 @@ class UpdateDownloadService : Service() {
             } finally {
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
                     if (activeStartId == startId) {
-                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            stopForeground(STOP_FOREGROUND_REMOVE)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            stopForeground(true)
+                        }
                         stopSelf()
                     }
                 }
