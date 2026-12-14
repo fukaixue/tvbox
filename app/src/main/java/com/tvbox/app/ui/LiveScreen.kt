@@ -178,7 +178,9 @@ private fun LivePlayerScreen(
     val initialRequestedOrientation = remember(activity) {
         activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     }
-    val decoders = remember { VideoDecoders(state.appSettings.videoDecoderMode) }
+    val decoders = remember {
+        VideoDecoders(state.appSettings.videoDecoderMode, state.appSettings.mp2AudioEnabled)
+    }
     val player = remember(context) { createLivePlayer(context, decoders) }
     val diagnostics = requireNotNull(rememberPlaybackDiagnostics(player, decoders, isLive = true))
     val playerFocusRequester = remember { FocusRequester() }
@@ -284,7 +286,7 @@ private fun LivePlayerScreen(
         if (overrideLine != null) {
             player.playLiveAttempt(
                 context, overrideLine, settings.playbackBufferSettings, false,
-                diagnostics.newLiveAttempt(), {},
+                diagnostics.newLiveAttempt(), decoders.mp2, {},
             )
         } else runLiveRecovery(
             initialIndex = state.liveLineIndex.coerceIn(currentChannel.lines.indices),
@@ -295,7 +297,13 @@ private fun LivePlayerScreen(
             actions.updateRecoveredLiveLine(selectionId, index)
             player.playLiveAttempt(
                 context, currentChannel.lines[index], settings.playbackBufferSettings, forceHls,
-                diagnostics.newLiveAttempt(), onStable,
+                diagnostics.newLiveAttempt(), decoders.mp2,
+                onStable = {
+                    if (isCurrent()) {
+                        onStable()
+                        actions.rememberStableLiveLine(selectionId, index)
+                    }
+                },
             )
         }
         if (isCurrent() && catchupOverride == null) failed = true
@@ -527,10 +535,14 @@ private fun LivePlayerScreen(
             )
             if (epgOpen) {
                 LiveEpgPanel(
-                    channel = currentChannel,
-                    epgUrlTemplate = currentChannel.epgTemplate
-                        ?.takeIf { it.isNotBlank() && it.contains("{name}") }
-                        ?: state.appSettings.liveEpgUrl,
+                    channels = channels,
+                    currentChannel = currentChannel,
+                    epgUrlTemplate = state.appSettings.liveEpgUrl,
+                    onChannelSelected = { channel ->
+                        if (actions.selectLiveChannelNumber(channel.number, browseSourceId)) {
+                            showPrompt(channel.name)
+                        }
+                    },
                     onCatchupSelected = { program ->
                         val template = currentChannel.catchup
                         val base = currentChannel.lines.getOrNull(state.liveLineIndex.coerceIn(currentChannel.lines.indices)) ?: currentChannel.lines.firstOrNull()
@@ -548,9 +560,8 @@ private fun LivePlayerScreen(
                             showPrompt("该频道不支持回看")
                         }
                     },
-                    onLiveSelected = {},
                     onClose = { epgOpen = false },
-                    modifier = channelPanelModifier,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

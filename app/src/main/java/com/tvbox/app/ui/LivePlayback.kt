@@ -55,11 +55,18 @@ internal suspend fun ExoPlayer.playLiveAttempt(
     settings: PlaybackBufferSettings,
     forceHls: Boolean,
     mediaId: String,
+    mp2: Mp2Audio,
     onStable: () -> Unit,
 ): LiveFailure {
     val mime = if (forceHls) MimeTypes.APPLICATION_M3U8 else line.mimeType
     val item = MediaItem.Builder().setMediaId(mediaId).setUri(line.url).setMimeType(mime).build()
-    val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(line.headers)
+    // 部分直播服务器按 UA 白名单放行（实测 iPhone / AptvPlayer 可用，
+    // Media3 默认的 ExoPlayerLib 会被拒），未声明时补一个可用的默认 UA。
+    val headers = line.headers.toMutableMap()
+    if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+        headers["User-Agent"] = "iPhone"
+    }
+    val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers)
     val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
         .setLoadErrorHandlingPolicy(LiveLoadErrorPolicy)
     val mediaSource = try {
@@ -87,6 +94,7 @@ internal suspend fun ExoPlayer.playLiveAttempt(
     monitor.onBuffering(true, SystemClock.elapsedRealtime())
     addListener(listener)
     try {
+        mp2.startStream()
         setMediaSource(mediaSource)
         prepare()
         play()
@@ -94,6 +102,13 @@ internal suspend fun ExoPlayer.playLiveAttempt(
             val now = SystemClock.elapsedRealtime()
             val error = playerError
             if (error != null) {
+                if (mp2.retryWithSystem(this, error)) {
+                    monitor.onMediaChanged()
+                    monitor.onBuffering(true, now)
+                    watchdog.onPaused()
+                    stableSince = null
+                    continue
+                }
                 val unknown = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                     error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
                 val hls = mime == MimeTypes.APPLICATION_M3U8 ||
