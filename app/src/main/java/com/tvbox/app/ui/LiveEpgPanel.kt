@@ -3,9 +3,7 @@ package com.tvbox.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,7 +26,7 @@ import com.tvbox.app.domain.LiveEpgProgram
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** 直播节目单（EPG）面板：显示当前频道节目，历史节目可点击回看。 */
+/** 直播节目单（EPG）面板：扁平式多栏布局，左栏频道/日期，右栏节目单。 */
 @Composable
 internal fun LiveEpgPanel(
     channel: LiveChannel,
@@ -42,13 +40,14 @@ internal fun LiveEpgPanel(
     var selectedDate by remember(channel.name) { mutableStateOf(LocalDate.now()) }
     val epgCache = remember(channel.name) { mutableMapOf<LocalDate, List<LiveEpgProgram>>() }
     var programs by remember(channel.name) { mutableStateOf<List<LiveEpgProgram>?>(null) }
-    // m3u 未声明 url-tvg 时回退到默认 EPG 服务（实测可用，diyp JSON 协议）。
+    // 修复：之前默认 EPG 被 `channel.catchup != null` 门控，绝大多数直播源不带 catchup 声明，
+    // 导致 template 永远为 null，节目单面板恒显示"未配置 EPG 地址"。改为无条件回退到
+    // 默认 diyp EPG 服务；catchup 仅决定「回看」条目是否可点击。
     val template = epgUrlTemplate?.takeIf { it.contains("{name}") }
-        ?: LiveEpg.DEFAULT_TEMPLATE.takeIf { channel.catchup != null }
+        ?: LiveEpg.DEFAULT_TEMPLATE
 
     suspend fun loadPrograms(date: LocalDate): List<LiveEpgProgram> =
-        if (template == null) emptyList()
-        else epgCache.getOrPut(date) {
+        epgCache.getOrPut(date) {
             runCatching { LiveEpg.fetch(template, channel.name, date) }.getOrDefault(emptyList())
         }
 
@@ -59,7 +58,7 @@ internal fun LiveEpgPanel(
     Surface(
         modifier = modifier
             .fillMaxHeight()
-            .width(300.dp)
+            .width(820.dp)
             .onKeyEvent { if (it.key == Key.DirectionLeft || it.key == Key.Escape) { onClose(); true } else false }
             .windowInsetsSafe(),
         shape = RoundedCornerShape(0.dp),
@@ -74,94 +73,121 @@ internal fun LiveEpgPanel(
                 Text("节目单", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text("关闭", Modifier.clickable { onClose() }.padding(6.dp), color = Color(0xFF9ECFE8), style = MaterialTheme.typography.labelLarge)
             }
-            Text(channel.name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF9EE8B7))
             Spacer(Modifier.height(8.dp))
-            if (template != null) {
-                val dates = remember { (13 downTo 0).map { LocalDate.now().minusDays(it.toLong()) } }
-                val listState = rememberLazyListState()
-                LaunchedEffect(channel.name) { listState.scrollToItem(dates.size - 1) }
-                LazyRow(
-                    Modifier.fillMaxWidth(),
-                    state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+
+            // 三栏扁平布局：左栏频道信息+日期，右栏节目单列表
+            Row(
+                Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                // 左栏：频道名 + 当前日期 + 日期选择列表（竖排）
+                Column(
+                    Modifier.width(150.dp).fillMaxHeight().padding(top = 4.dp),
                 ) {
-                    itemsIndexed(dates) { _, date ->
-                        val selected = date == selectedDate
-                        val label = when (date) {
-                            LocalDate.now() -> "今天"
-                            LocalDate.now().minusDays(1) -> "昨天"
-                            else -> date.format(DateTimeFormatter.ofPattern("M/d EEE"))
-                        }
-                        Text(
-                            label,
-                            Modifier
-                                .clickable { selectedDate = date }
-                                .background(
-                                    if (selected) Color(0xFF9ECFE8) else Color(0xFF1C2422),
-                                    RoundedCornerShape(10.dp),
-                                )
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) Color(0xFF101514) else Color(0xFFB8BFC4),
-                            maxLines = 1,
-                        )
+                    Text(channel.name, style = MaterialTheme.typography.titleMedium, color = Color(0xFF9EE8B7), maxLines = 2)
+                    Spacer(Modifier.height(8.dp))
+                    val label = when (selectedDate) {
+                        LocalDate.now() -> "今天"
+                        LocalDate.now().minusDays(1) -> "昨天"
+                        else -> selectedDate.format(DateTimeFormatter.ofPattern("M/d EEE"))
                     }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
-            when {
-                template == null -> EpgHint("未配置 EPG 地址")
-                programs == null -> EpgHint("正在加载节目单…")
-                programs!!.isEmpty() -> EpgHint("暂无节目单数据")
-                else -> {
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        itemsIndexed(programs!!) { index, program ->
-                            val clickable = program.isPast && channel.catchup != null
-                            Row(
+                    Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF9ECFE8))
+                    Spacer(Modifier.height(8.dp))
+                    val dates = remember { (13 downTo 0).map { LocalDate.now().minusDays(it.toLong()) } }
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(dates) { _, date ->
+                            val sel = date == selectedDate
+                            val dLabel = when (date) {
+                                LocalDate.now() -> "今天"
+                                LocalDate.now().minusDays(1) -> "昨天"
+                                else -> date.format(DateTimeFormatter.ofPattern("M/d EEE"))
+                            }
+                            Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .focusRequester(if (index == firstPastIndex(programs!!)) focusRequester else FocusRequester.Default)
-                                    .then(
-                                        if (clickable) Modifier.clickable {
-                                            onCatchupSelected(program)
-                                        } else Modifier
-                                    )
+                                    .height(36.dp)
+                                    .clickable { selectedDate = date }
                                     .background(
-                                        when {
-                                            program.isLiveNow -> Color(0xFF2A5C3F)
-                                            else -> Color.Transparent
-                                        },
-                                        RoundedCornerShape(6.dp),
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                        if (sel) Color(0xFF9ECFE8) else Color(0xFF1C2422),
+                                        RoundedCornerShape(8.dp),
+                                    ),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    program.start.format(DateTimeFormatter.ofPattern("HH:mm")),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = when {
-                                        program.isLiveNow -> Color(0xFF7CE49B)
-                                        program.isPast -> Color(0xFFB8BFC4)
-                                        else -> Color(0xFF6A7278)
-                                    },
+                                    dLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (sel) Color(0xFF101514) else Color(0xFFB8BFC4),
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    program.title,
-                                    Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = when {
-                                        program.isLiveNow -> Color.White
-                                        program.isPast -> Color(0xFFD4D9DD)
-                                        else -> Color(0xFF6A7278)
-                                    },
-                                    maxLines = 1,
-                                )
-                                if (program.isLiveNow) {
-                                    Text("直播中", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7CE49B))
-                                } else if (program.isPast && channel.catchup != null) {
-                                    Text("回看", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9ECFE8))
+                            }
+                        }
+                    }
+                }
+
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.08f)))
+
+                // 右栏：节目单列表（时间 + 节目名）
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                ) {
+                    when {
+                        template == null -> EpgHint("未配置 EPG 地址")
+                        programs == null -> EpgHint("正在加载节目单…")
+                        programs!!.isEmpty() -> EpgHint("暂无节目单数据")
+                        else -> {
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                itemsIndexed(programs!!) { index, program ->
+                                    val clickable = program.isPast && channel.catchup != null
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(if (index == firstPastIndex(programs!!)) focusRequester else FocusRequester.Default)
+                                            .then(
+                                                if (clickable) Modifier.clickable {
+                                                    onCatchupSelected(program)
+                                                } else Modifier
+                                            )
+                                            .background(
+                                                when {
+                                                    program.isLiveNow -> Color(0xFF2A5C3F)
+                                                    else -> Color.Transparent
+                                                },
+                                                RoundedCornerShape(6.dp),
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            program.start.format(DateTimeFormatter.ofPattern("HH:mm")),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = when {
+                                                program.isLiveNow -> Color(0xFF7CE49B)
+                                                program.isPast -> Color(0xFFB8BFC4)
+                                                else -> Color(0xFF6A7278)
+                                            },
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            program.title,
+                                            Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = when {
+                                                program.isLiveNow -> Color.White
+                                                program.isPast -> Color(0xFFD4D9DD)
+                                                else -> Color(0xFF6A7278)
+                                            },
+                                            maxLines = 1,
+                                        )
+                                        if (program.isLiveNow) {
+                                            Text("直播中", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7CE49B))
+                                        } else if (program.isPast && channel.catchup != null) {
+                                            Text("回看", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9ECFE8))
+                                        }
+                                    }
                                 }
                             }
                         }
