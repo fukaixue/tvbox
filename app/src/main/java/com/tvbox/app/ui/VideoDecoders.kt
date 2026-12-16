@@ -22,7 +22,11 @@ internal fun <T> List<T>.prioritizeDecoders(mode: VideoDecoderMode, typeOf: (T) 
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class VideoDecoders(val mode: VideoDecoderMode) {
+internal class VideoDecoders(val mode: VideoDecoderMode, val mp2AudioEnabled: Boolean = false) {
+
+    /** MPEG 音频兕底：检测到 mp2 音轨解码失败时禁用音轨重试。 */
+    val mp2 = Mp2Audio().apply { enabled = mp2AudioEnabled }
+
     private data class CodecKey(val mime: String, val name: String)
     private val knownTypes = ConcurrentHashMap<CodecKey, VideoDecoderType>()
 

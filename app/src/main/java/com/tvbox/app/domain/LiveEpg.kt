@@ -55,28 +55,89 @@ object LiveEpg {
         return channelUrl + separator + filled
     }
 
+    /** 是否可用播放器侧 playseek 兜底回看（对齐 TVBoxOS：/PLTV/ 或 live.php 源）。 */
+    fun canCatchupFallback(lineUrl: String): Boolean =
+        lineUrl.contains("/PLTV/") || lineUrl.contains("live.php")
+
+    /**
+     * 频道回看 URL 构造（含兜底）：
+     * 1) 源声明了 catchup 模板 → 按模板填充；
+     * 2) live.php 风格接口 → 追加 ?playseek=起-止；
+     * 3) IPTV 组播 /PLTV/ → playseek 并替换为 /TVOD/ 路径；
+     * 4) 其余返回 null（不支持回看）。
+     */
+    fun buildCatchupUrlForLine(template: String?, lineUrl: String, program: LiveEpgProgram): String? {
+        if (lineUrl.isBlank()) return null
+        if (!template.isNullOrBlank()) {
+            buildCatchupUrl(template, lineUrl, program)?.let { return it }
+        }
+        val fmt = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+        val playseek = "?playseek=" + program.start.format(fmt) + "-" + program.end.format(fmt)
+        return when {
+            lineUrl.contains("live.php") -> appendCatchupQuery(lineUrl, playseek)
+            lineUrl.contains("/PLTV/") -> appendCatchupQuery(lineUrl.replace("/PLTV/", "/TVOD/"), playseek)
+            else -> null
+        }
+    }
+
+    private fun appendCatchupQuery(url: String, source: String): String {
+        val q = url.indexOf('?')
+        return if (q >= 0 && q < url.length - 1) url + source.replace('?', '&') else url + source
+    }
+
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val cache = mutableMapOf<String, List<LiveEpgProgram>>()
     private val mutex = Mutex()
 
-    /** 拉取节目单：优先 diyp JSON（epg_data），失败时尝试 XMLTV。 */
+    /** 拉取节目单：按频道名多变体逐个尝试，diyp JSON 失败时回退 XMLTV。 */
     suspend fun fetch(
         template: String,
         channelName: String,
         date: LocalDate,
         loader: suspend (String) -> String = ::httpGet,
     ): List<LiveEpgProgram> {
-        val url = resolveUrl(template, channelName, date)
-        return mutex.withLock {
-            cache[url]
-        } ?: withContext(Dispatchers.IO) {
-            val programs = runCatching { parseDiyp(loader(url), date) }
-                .recoverCatching { parseXmltv(loader(url), channelName) }
-                .getOrDefault(emptyList())
-            if (programs.isNotEmpty()) mutex.withLock { cache[url] = programs }
-            programs
+        for (name in queryNames(channelName)) {
+            val url = resolveUrl(template, name, date)
+            val cached = mutex.withLock { cache[url] }
+            if (cached != null) return cached
+            val programs = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = loader(url)
+                    if (isUnavailableEpgText(text)) emptyList()
+                    else parseDiyp(text, date).ifEmpty { parseXmltv(text, name) }
+                }.getOrDefault(emptyList())
+            }
+            if (programs.isNotEmpty()) {
+                mutex.withLock { cache[url] = programs }
+                return programs
+            }
         }
+        return emptyList()
     }
+
+    /** epg.cdn.loc.cc 等服务大小写敏感：生成频道名的多种查询变体（含小写）。 */
+    internal fun queryNames(channelName: String): List<String> = buildList {
+        fun addName(n: String?) {
+            if (n.isNullOrBlank()) return
+            if (!contains(n)) add(n)
+        }
+        val trimmed = channelName.trim()
+        val compact = trimmed.replace("-", "").replace(" ", "")
+        val firstPart = trimmed.substringBefore(" ").trim()
+        val cctv = Regex("^(CCTV\\d+(?:\\+|K)?)(?:[\\u4e00-\\u9fa5].*)?$", RegexOption.IGNORE_CASE).find(compact)?.groupValues?.get(1)
+        addName(cctv?.uppercase())
+        if (compact.startsWith("CCTV", ignoreCase = true)) addName(compact.uppercase())
+        addName(firstPart)
+        addName(compact)
+        addName(trimmed)
+        // 部分 EPG 接口（如 epg.cdn.loc.cc）大小写敏感且部分频道为小写存储，追加小写变体
+        for (name in toList()) addName(name.lowercase())
+        if (isEmpty()) addName("")
+    }
+
+    /** 接口返回"未提供/暂无"等占位文本时视为无数据。 */
+    private fun isUnavailableEpgText(text: String): Boolean =
+        text.contains("未提供") || text.contains("暂无")
 
     fun clearCache() = cache.clear()
 
@@ -101,7 +162,12 @@ object LiveEpg {
                 val obj = el.jsonObject
                 LiveEpgProgram(
                     start = parseDiypTime(obj["start"]?.jsonPrimitive?.content ?: return@mapNotNull null, date),
-                    end = parseDiypTime(obj["end"]?.jsonPrimitive?.content ?: return@mapNotNull null, date),
+                    end = run {
+                        val end = parseDiypTime(obj["end"]?.jsonPrimitive?.content ?: return@mapNotNull null, date)
+                        val start = parseDiypTime(obj["start"]?.jsonPrimitive?.content ?: return@mapNotNull null, date)
+                        // 跨午夜节目（end <= start）顺延一天
+                        if (end <= start) end.plusDays(1) else end
+                    },
                     title = obj["title"]?.jsonPrimitive?.content.orEmpty().trim(),
                 )
             }.getOrNull()

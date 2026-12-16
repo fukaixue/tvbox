@@ -68,6 +68,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
                     .normalized()
             }.getOrDefault(PlaybackBufferSettings()),
             liveEpgUrl = prefs.getString(KEY_LIVE_EPG_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_LIVE_EPG_URL,
+            mp2AudioEnabled = prefs.getBoolean(KEY_MP2_AUDIO_ENABLED, true),
         )
     }
 
@@ -95,6 +96,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_INTRO_SKIP_OVERRIDES, json.encodeToString(settings.introSkipOverrides))
             .putString(KEY_TV_SOURCES, json.encodeToString(settings.tvSources))
             .putString(KEY_LIVE_EPG_URL, settings.liveEpgUrl)
+            .putBoolean(KEY_MP2_AUDIO_ENABLED, settings.mp2AudioEnabled)
             .apply()
         settings
     }
@@ -142,5 +144,6 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_INTRO_SKIP_OVERRIDES = "intro_skip_movie_overrides"
         const val KEY_TV_SOURCES = "tv_sources"
         const val KEY_LIVE_EPG_URL = "live_epg_url"
+        const val KEY_MP2_AUDIO_ENABLED = "mp2_audio_enabled"
     }
 }

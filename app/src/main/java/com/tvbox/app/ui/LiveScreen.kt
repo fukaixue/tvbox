@@ -546,7 +546,7 @@ private fun LivePlayerScreen(
                     onCatchupSelected = { program ->
                         val template = currentChannel.catchup
                         val base = currentChannel.lines.getOrNull(state.liveLineIndex.coerceIn(currentChannel.lines.indices)) ?: currentChannel.lines.firstOrNull()
-                        val url = template?.let { LiveEpg.buildCatchupUrl(it, base?.url ?: "", program) }
+                        val url = LiveEpg.buildCatchupUrlForLine(template, base?.url ?: "", program)
                         if (url != null) {
                             catchupOverride = LiveChannelLine(
                                 name = "回看",

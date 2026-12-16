@@ -2198,6 +2198,16 @@ class TvBoxViewModel(
         }
     }
 
+    /** 频道号 → 最近一次播放稳定的线路下标，下次进入该频道时优先使用。 */
+    private val rememberedLiveLines = mutableMapOf<Int, Int>()
+
+    internal fun rememberStableLiveLine(selectionId: Long, index: Int) {
+        val state = _state.value
+        if (state.screen != TvScreen.Live || state.liveSelectionId != selectionId) return
+        val channel = state.liveChannels.getOrNull(state.liveChannelIndex) ?: return
+        if (index in channel.lines.indices) rememberedLiveLines[channel.number] = index
+    }
+
     private fun switchPlatformLiveSite(site: PlatformLiveSite) {
         _state.update {
             it.copy(
@@ -2418,10 +2428,13 @@ class TvBoxViewModel(
     }
 
     fun selectLiveChannelNumber(number: Int, sourceId: String? = _state.value.liveSourceId): Boolean {
-        val index = _state.value.liveCatalog.channelsFor(sourceId).indexOfFirst { it.number == number }
+        val catalog = _state.value.liveCatalog
+        val index = catalog.channelsFor(sourceId).indexOfFirst { it.number == number }
         if (index < 0) return false
+        val channel = catalog.channelsFor(sourceId).getOrNull(index)
+        val rememberedLine = channel?.lines?.let { lines -> rememberedLiveLines[number]?.coerceIn(lines.indices) } ?: 0
         _state.update {
-            it.copy(liveSourceId = sourceId, liveChannelIndex = index, liveLineIndex = 0, liveSelectionId = it.liveSelectionId + 1)
+            it.copy(liveSourceId = sourceId, liveChannelIndex = index, liveLineIndex = rememberedLine, liveSelectionId = it.liveSelectionId + 1)
         }
         return true
     }

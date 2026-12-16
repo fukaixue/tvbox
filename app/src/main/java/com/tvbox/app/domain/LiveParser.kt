@@ -223,5 +223,3 @@ private val liveHeaderName = Regex("[a-z0-9!#\u0024%&'*+.^_`|~-]+")
 // A hash followed by a new URL separates routes; other URL fragments stay intact.
 private val txtLineSeparator = Regex("#\\s*(?=[a-z][a-z0-9+.-]*://)", RegexOption.IGNORE_CASE)
 private const val LIVE_LINE_METADATA_PREFIX = "LR•IPV4•29『线路"
-
-<system_reminder>已读取 1020 字符，共 225 行。</system_reminder>

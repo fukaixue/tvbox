@@ -65,7 +65,7 @@ internal fun LiveEpgPanel(
 
     var col by remember { mutableStateOf(0) } // 0=节目组 1=频道 2=节目单
     var subRow by remember { mutableStateOf(1) } // 节目单列内：0=日期行 1=节目
-    var dateIndex by remember { mutableStateOf(DATES.lastIndex) }
+    var dateIndex by remember { mutableStateOf(TODAY_INDEX) }
     var programIndex by remember { mutableStateOf(0) }
     var selectedDate by remember(channel.name) { mutableStateOf(LocalDate.now()) }
     val dates = DATES
@@ -130,7 +130,7 @@ internal fun LiveEpgPanel(
                 if (subRow == 0) selectedDate = dates[dateIndex]
                 else {
                     val program = programs?.getOrNull(programIndex) ?: return
-                    if (program.isPast && channel.catchup != null) onCatchupSelected(program)
+                    if (program.isPast && canCatchup(channel)) onCatchupSelected(program)
                 }
             }
         }
@@ -248,6 +248,7 @@ internal fun LiveEpgPanel(
                             val label = when (date) {
                                 LocalDate.now() -> "今天"
                                 LocalDate.now().minusDays(1) -> "昨天"
+                                LocalDate.now().plusDays(1) -> "明天"
                                 else -> date.format(DateTimeFormatter.ofPattern("M/d EEE"))
                             }
                             Text(
@@ -316,7 +317,7 @@ internal fun LiveEpgPanel(
                                 )
                                 if (program.isLiveNow) {
                                     Text("直播中", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7CE49B))
-                                } else if (program.isPast && channel.catchup != null) {
+                                } else if (program.isPast && canCatchup(channel)) {
                                     Text("回看", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9ECFE8))
                                 }
                             }
@@ -333,7 +334,13 @@ internal fun LiveEpgPanel(
     }
 }
 
-private val DATES: List<LocalDate> = (13 downTo 0).map { LocalDate.now().minusDays(it.toLong()) }
+// 前5天 + 今天 + 后1天，共 7 天（多数免费 EPG 源只提供今天±1 的数据）
+private val DATES: List<LocalDate> = (-5..1).map { LocalDate.now().plusDays(it.toLong()) }
+private const val TODAY_INDEX = 5
+
+/** 频道是否支持回看：声明了 catchup 模板，或线路 URL 可用 playseek 兜底（/PLTV/、live.php）。 */
+private fun canCatchup(channel: LiveChannel): Boolean =
+    channel.catchup != null || channel.lines.any { LiveEpg.canCatchupFallback(it.url) }
 
 private fun columnColor(active: Boolean): Color =
     if (active) Color(0xFF9ECFE8) else Color(0xFF1C2422)

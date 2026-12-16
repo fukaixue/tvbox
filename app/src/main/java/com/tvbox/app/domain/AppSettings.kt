@@ -22,6 +22,8 @@ data class AppSettings(
     val introSkipOverrides: Map<String, Int> = emptyMap(),
     val tvSources: TvSourceSettings = TvSourceSettings(),
     val liveEpgUrl: String = DEFAULT_LIVE_EPG_URL,
+    /** 直播 MPEG（mp2）音轨解码失败时禁音兕底。 */
+    val mp2AudioEnabled: Boolean = true,
     val playbackBufferSettings: PlaybackBufferSettings = PlaybackBufferSettings(),
 )
 
