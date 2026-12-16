@@ -7,6 +7,8 @@ import android.util.Log;
 
 import com.chaquo.python.PyObject;
 import com.github.catvod.crawler.Spider;
+import androidx.annotation.OptIn;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.util.UriUtil;
 
 import org.json.JSONArray;
@@ -92,6 +94,7 @@ public class PythonSpider extends Spider {
         }
     }
 
+    @OptIn(markerClass = UnstableApi.class)
     private String resolveDependenceUrl(String baseUrl, String api) {
         if (api == null || api.isEmpty()) return "";
         String dep = api.endsWith(".py") ? api : api + ".py";
