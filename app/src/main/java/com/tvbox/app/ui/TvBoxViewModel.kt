@@ -2418,6 +2418,7 @@ class TvBoxViewModel(
             TvScreen.Home -> refreshHome(forceRefresh = true)
             TvScreen.History -> loadHistory()
             TvScreen.Search -> retrySearch()
+            TvScreen.Settings -> {}
             TvScreen.Detail -> if (_state.value.detailError != null) retryDetailRequest?.invoke()
             TvScreen.Player -> Unit
             TvScreen.Live -> refreshLive()

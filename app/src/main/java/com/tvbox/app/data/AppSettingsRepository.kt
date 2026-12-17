@@ -49,7 +49,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             aiModelConfigs = readAiModelConfigs(aiProviderId),
             customAiConfig = prefs.getString(KEY_CUSTOM_AI_CONFIG, null)?.let { raw ->
                 runCatching { json.decodeFromString<CustomAiConfig>(raw) }.getOrNull()
-            },            playbackAgentAutoSwitchEnabled = prefs.getBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, true),
+            },
+            playbackAgentAutoSwitchEnabled = prefs.getBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, true),
             experimentalAdSkipEnabled = prefs.getBoolean(KEY_EXPERIMENTAL_AD_SKIP, true),
             mp2AudioEnabled = prefs.getBoolean(KEY_MP2_AUDIO_ENABLED, true),
             showPlaybackClock = prefs.getBoolean(KEY_SHOW_PLAYBACK_CLOCK, true),
@@ -86,7 +87,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_AI_MODEL_CONFIGS, json.encodeToString(settings.aiModelConfigs))
             .putString(KEY_CUSTOM_AI_CONFIG, settings.customAiConfig?.let { json.encodeToString(it) })
             .remove(KEY_AI_MODEL_NAME)
-            .remove(KEY_AI_API_KEY)            .putBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, settings.playbackAgentAutoSwitchEnabled)
+            .remove(KEY_AI_API_KEY)
+            .putBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, settings.playbackAgentAutoSwitchEnabled)
             .putString(KEY_PLAYBACK_BUFFER_SETTINGS, json.encodeToString(settings.playbackBufferSettings.normalized()))
             .putBoolean(KEY_EXPERIMENTAL_AD_SKIP, settings.experimentalAdSkipEnabled)
             .putBoolean(KEY_MP2_AUDIO_ENABLED, settings.mp2AudioEnabled)
@@ -135,7 +137,8 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_AI_MODEL_NAME = "ai_model_name"
         const val KEY_AI_API_KEY = "ai_api_key"
         const val KEY_AI_MODEL_CONFIGS = "ai_model_configs"
-        const val KEY_CUSTOM_AI_CONFIG = "custom_ai_config"        const val KEY_PLAYBACK_AGENT_AUTO_SWITCH = "playback_agent_auto_switch"
+        const val KEY_CUSTOM_AI_CONFIG = "custom_ai_config"
+        const val KEY_PLAYBACK_AGENT_AUTO_SWITCH = "playback_agent_auto_switch"
         const val KEY_PLAYBACK_BUFFER_SETTINGS = "playback_buffer_settings"
         const val KEY_EXPERIMENTAL_AD_SKIP = "experimental_ad_skip"
         const val KEY_MP2_AUDIO_ENABLED = "mp2_audio_enabled"
