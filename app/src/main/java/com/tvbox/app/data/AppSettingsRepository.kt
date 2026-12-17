@@ -41,6 +41,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
                 ?: AppSettings().homeApiLineId,
             homeSourcePromptHandled = prefs.getBoolean(KEY_HOME_SOURCE_PROMPT_HANDLED, false),
             customVideoApiLines = readCustomVideoApiLines(),
+            showDoubanHot = prefs.getBoolean(KEY_SHOW_DOUBAN_HOT, true),
             theme = TvTheme.fromStorageKey(prefs.getString(KEY_THEME, TvTheme.Default.storageKey)),
             fontScale = TvFontScale.fromStorageKey(prefs.getString(KEY_FONT_SCALE, TvFontScale.Normal.storageKey)),
             showShortcutKeyHints = prefs.getBoolean(KEY_SHOW_SHORTCUT_KEY_HINTS, true),
@@ -52,6 +53,9 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             checkUpdatesOnStartup = prefs.getBoolean(KEY_CHECK_UPDATES_ON_STARTUP, true),
             playbackAgentAutoSwitchEnabled = prefs.getBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, true),
             experimentalAdSkipEnabled = prefs.getBoolean(KEY_EXPERIMENTAL_AD_SKIP, true),
+            mp2AudioEnabled = prefs.getBoolean(KEY_MP2_AUDIO_ENABLED, true),
+            showPlaybackClock = prefs.getBoolean(KEY_SHOW_PLAYBACK_CLOCK, true),
+            showPlaybackProgressLine = prefs.getBoolean(KEY_SHOW_PLAYBACK_PROGRESS_LINE, true),
             videoDecoderMode = VideoDecoderMode.fromStorageKey(prefs.getString(KEY_VIDEO_DECODER_MODE, null)),
             videoScaleMode = VideoScaleMode.fromStorageKey(prefs.getString(KEY_VIDEO_SCALE_MODE, null)),
             deviceMode = DeviceMode.fromStorageKey(prefs.getString(KEY_DEVICE_MODE, null)),
@@ -68,7 +72,6 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
                     .normalized()
             }.getOrDefault(PlaybackBufferSettings()),
             liveEpgUrl = prefs.getString(KEY_LIVE_EPG_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_LIVE_EPG_URL,
-            mp2AudioEnabled = prefs.getBoolean(KEY_MP2_AUDIO_ENABLED, true),
         )
     }
 
@@ -77,6 +80,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_HOME_API_LINE_ID, settings.homeApiLineId)
             .putBoolean(KEY_HOME_SOURCE_PROMPT_HANDLED, settings.homeSourcePromptHandled)
             .putString(KEY_CUSTOM_VIDEO_API_LINES, json.encodeToString(settings.customVideoApiLines))
+            .putBoolean(KEY_SHOW_DOUBAN_HOT, settings.showDoubanHot)
             .putString(KEY_THEME, settings.theme.storageKey)
             .putString(KEY_FONT_SCALE, settings.fontScale.storageKey)
             .putBoolean(KEY_SHOW_SHORTCUT_KEY_HINTS, settings.showShortcutKeyHints)
@@ -89,6 +93,9 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putBoolean(KEY_PLAYBACK_AGENT_AUTO_SWITCH, settings.playbackAgentAutoSwitchEnabled)
             .putString(KEY_PLAYBACK_BUFFER_SETTINGS, json.encodeToString(settings.playbackBufferSettings.normalized()))
             .putBoolean(KEY_EXPERIMENTAL_AD_SKIP, settings.experimentalAdSkipEnabled)
+            .putBoolean(KEY_MP2_AUDIO_ENABLED, settings.mp2AudioEnabled)
+            .putBoolean(KEY_SHOW_PLAYBACK_CLOCK, settings.showPlaybackClock)
+            .putBoolean(KEY_SHOW_PLAYBACK_PROGRESS_LINE, settings.showPlaybackProgressLine)
             .putString(KEY_VIDEO_DECODER_MODE, settings.videoDecoderMode.storageKey)
             .putString(KEY_VIDEO_SCALE_MODE, settings.videoScaleMode.storageKey)
             .putString(KEY_DEVICE_MODE, settings.deviceMode.storageKey)
@@ -96,7 +103,6 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
             .putString(KEY_INTRO_SKIP_OVERRIDES, json.encodeToString(settings.introSkipOverrides))
             .putString(KEY_TV_SOURCES, json.encodeToString(settings.tvSources))
             .putString(KEY_LIVE_EPG_URL, settings.liveEpgUrl)
-            .putBoolean(KEY_MP2_AUDIO_ENABLED, settings.mp2AudioEnabled)
             .apply()
         settings
     }
@@ -125,6 +131,7 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_HOME_API_LINE_ID = "home_api_line_id"
         const val KEY_HOME_SOURCE_PROMPT_HANDLED = "home_source_prompt_handled"
         const val KEY_CUSTOM_VIDEO_API_LINES = "custom_video_api_lines"
+        const val KEY_SHOW_DOUBAN_HOT = "show_douban_hot"
         const val KEY_THEME = "theme"
         const val KEY_FONT_SCALE = "font_scale"
         const val KEY_SHOW_SHORTCUT_KEY_HINTS = "show_shortcut_key_hints"
@@ -137,6 +144,9 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_PLAYBACK_AGENT_AUTO_SWITCH = "playback_agent_auto_switch"
         const val KEY_PLAYBACK_BUFFER_SETTINGS = "playback_buffer_settings"
         const val KEY_EXPERIMENTAL_AD_SKIP = "experimental_ad_skip"
+        const val KEY_MP2_AUDIO_ENABLED = "mp2_audio_enabled"
+        const val KEY_SHOW_PLAYBACK_CLOCK = "show_playback_clock"
+        const val KEY_SHOW_PLAYBACK_PROGRESS_LINE = "show_playback_progress_line"
         const val KEY_VIDEO_DECODER_MODE = "video_decoder_mode"
         const val KEY_VIDEO_SCALE_MODE = "video_scale_mode"
         const val KEY_DEVICE_MODE = "device_mode"
@@ -144,6 +154,5 @@ class SharedAppSettingsRepository(context: Context) : AppSettingsRepository {
         const val KEY_INTRO_SKIP_OVERRIDES = "intro_skip_movie_overrides"
         const val KEY_TV_SOURCES = "tv_sources"
         const val KEY_LIVE_EPG_URL = "live_epg_url"
-        const val KEY_MP2_AUDIO_ENABLED = "mp2_audio_enabled"
     }
 }

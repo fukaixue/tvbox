@@ -5,6 +5,7 @@ import com.tvbox.app.data.DoubanHotCategory
 import com.tvbox.app.data.DoubanHotRepository
 import com.tvbox.app.data.HistoryRepository
 import com.tvbox.app.data.DefaultLiveRepository
+import com.tvbox.app.data.LiveLinePreferences
 import com.tvbox.app.data.LiveRepository
 import com.tvbox.app.data.LOCAL_TV_SOURCE_PATH_EXAMPLE
 import com.tvbox.app.data.LocalTvPathPermissionRequired
@@ -75,6 +76,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvBoxBrowseRecoveryTest {
+    @Test
+    fun liveChannelStartsFromItsLastStableLineAfterSwitchingAndReloading() = runBlocking {
+        val news = LiveChannel(1, "Local", "News", (1..4).map { LiveChannelLine("Line $it", "https://test.invalid/$it") })
+        val sports = news.copy(number = 2, name = "Sports")
+        var newsInCatalog = news
+        val live = object : LiveRepository {
+            override suspend fun getCatalog(settings: TvSourceSettings) =
+                LiveChannelCatalog(listOf(LiveChannelSource("source", "Source", listOf(newsInCatalog, sports))))
+            override suspend fun getSubscription(url: String) = emptyList<LiveChannel>()
+        }
+        val preferences = LiveLinePreferences.inMemory()
+        withViewModel(live = live, liveLinePreferences = preferences) { vm ->
+            vm.await { it.appSettingsLoaded }
+            vm.openLive()
+            vm.await { !it.liveLoading && it.liveChannels.isNotEmpty() }
+            assertTrue(vm.playPreviousLiveLine())
+            val oldSelection = vm.state.value.liveSelectionId
+            assertEquals(3, vm.state.value.liveLineIndex)
+            vm.playNextLiveChannel()
+            assertEquals(0, vm.state.value.liveLineIndex)
+            assertTrue(vm.playPreviousLiveLine())
+            vm.rememberStableLiveLine(oldSelection, 3)
+            vm.playPreviousLiveChannel()
+            assertEquals(0, vm.state.value.liveLineIndex)
+
+            val selection = vm.state.value.liveSelectionId
+            vm.updateRecoveredLiveLine(selection, 3)
+            vm.rememberStableLiveLine(selection, 3)
+            vm.playNextLiveChannel()
+            assertEquals(0, vm.state.value.liveLineIndex)
+            vm.playPreviousLiveChannel()
+            assertEquals(3, vm.state.value.liveLineIndex)
+            assertTrue(vm.selectLiveChannelNumber(1))
+            assertEquals(3, vm.state.value.liveLineIndex)
+
+            assertTrue(vm.playPreviousLiveLine())
+            assertTrue(vm.goBack())
+            vm.openLive()
+            assertEquals(3, vm.state.value.liveLineIndex)
+
+            newsInCatalog = news.copy(lines = listOf(news.lines[0], news.lines[3], news.lines[1], news.lines[2]))
+            vm.refreshLive()
+            assertEquals(1, vm.await { !it.liveLoading }.liveLineIndex)
+        }
+        withViewModel(live = live, liveLinePreferences = preferences) { vm ->
+            vm.await { it.appSettingsLoaded }
+            vm.openLive()
+            assertEquals(1, vm.await { !it.liveLoading && it.liveChannels.isNotEmpty() }.liveLineIndex)
+
+            assertTrue(vm.playNextLiveLine())
+            vm.rememberStableLiveLine(vm.state.value.liveSelectionId, 2)
+            vm.playNextLiveChannel()
+            vm.playPreviousLiveChannel()
+            assertEquals(2, vm.state.value.liveLineIndex)
+
+            newsInCatalog = news.copy(lines = listOf(news.lines[0], news.lines[2]))
+            vm.refreshLive()
+            assertEquals(0, vm.await { !it.liveLoading }.liveLineIndex)
+        }
+    }
+
     @Test
     fun switchingSourcesScopesChannelNumbersAndRefreshRetainsThePlayingChannel() = runBlocking {
         val shared = LiveChannel(1, "央视", "新闻", listOf(LiveChannelLine("线路1", "https://example.test/a")))
@@ -458,6 +520,50 @@ class TvBoxBrowseRecoveryTest {
             assertEquals(listOf(1, 2, 2), requests)
             assertEquals(listOf(1, 2), result.movies.map { it.id })
             assertFalse(result.homeLoadMoreFailed)
+        }
+    }
+
+    @Test
+    fun disablingDoubanCancelsItsLoadAndKeepsItOffOnRestart() = runBlocking {
+        val settings = Settings(AppSettings(homeSourcePromptHandled = true))
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        val hotMovie = DoubanHotItem("hot", "Hot movie", "", 0.0, 0, "")
+        var requests = 0
+        val douban = Douban { page, _ ->
+            if (++requests == 1) {
+                started.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }
+            PagedDoubanHotMovies(page, 1, 1, listOf(hotMovie))
+        }
+
+        withViewModel(douban = douban, settings = settings) { vm ->
+            withTimeout(2_000L) { started.await() }
+            vm.updateShowDoubanHot(false)
+            withTimeout(2_000L) { cancelled.await() }
+            val catalog = vm.await { !it.homeLoading && it.movies.isNotEmpty() }
+            assertEquals(HomeFeedMode.Catalog, catalog.homeFeedMode)
+            assertTrue(catalog.doubanHotMovies.isEmpty())
+            withTimeout(2_000L) { settings.saved.await() }
+            assertFalse(settings.value.showDoubanHot)
+        }
+
+        withViewModel(douban = douban, settings = settings) { vm ->
+            val catalog = vm.await { !it.homeLoading && it.movies.isNotEmpty() }
+            assertFalse(catalog.isShowingDoubanHot)
+            vm.selectDoubanHot()
+            yield()
+            assertEquals(1, requests)
+            vm.updateShowDoubanHot(true)
+            val hot = vm.await { it.doubanHotMovies.isNotEmpty() }
+            assertTrue(hot.isShowingDoubanHot)
+            assertEquals(listOf(hotMovie), hot.doubanHotMovies)
+            assertEquals(2, requests)
         }
     }
 
@@ -878,6 +984,7 @@ class TvBoxBrowseRecoveryTest {
         douban: DoubanHotRepository = Douban { _, _ -> throw IOException("Douban unavailable") },
         platformLive: PlatformLiveRepository = DefaultPlatformLiveRepository(),
         live: LiveRepository = DefaultLiveRepository(),
+        liveLinePreferences: LiveLinePreferences = LiveLinePreferences.inMemory(),
         settings: Settings = Settings(AppSettings(homeSourcePromptHandled = true)),
         ai: AiRecommendationRepository = DefaultAiRecommendationRepository(),
         localTvFileReader: suspend (String) -> Pair<String, List<LiveChannel>> = { error("Unused test reader") },
@@ -890,6 +997,7 @@ class TvBoxBrowseRecoveryTest {
                 doubanHotRepository = douban,
                 platformLiveRepository = platformLive,
                 liveRepository = live,
+                liveLinePreferences = liveLinePreferences,
                 aiRecommendationRepository = ai,
                 appSettingsRepository = settings,
                 historyRepository = object : HistoryRepository {

@@ -12,6 +12,7 @@ import com.tvbox.app.data.DefaultLiveRepository
 import com.tvbox.app.data.DefaultDoubanHotRepository
 import com.tvbox.app.data.DoubanHotRepository
 import com.tvbox.app.data.HistoryRepository
+import com.tvbox.app.data.LiveLinePreferences
 import com.tvbox.app.data.LiveRepository
 import com.tvbox.app.data.LOCAL_TV_SOURCE_PATH_HINT
 import com.tvbox.app.data.LocalTvPathPermissionRequired
@@ -257,7 +258,7 @@ data class TvBoxUiState(
         get() = page < pageCount && homeError == null && !homeLoading && !loadingMore
 
     val isShowingDoubanHot: Boolean
-        get() = homeFeedMode == HomeFeedMode.DoubanHot && !doubanHotFallbackActive
+        get() = appSettings.showDoubanHot && homeFeedMode == HomeFeedMode.DoubanHot && !doubanHotFallbackActive
 
     val homeItemCount: Int
         get() = if (isShowingDoubanHot) doubanHotMovies.size else movies.size
@@ -315,6 +316,7 @@ class TvBoxViewModel(
         error("当前设备无法读取文件路径。")
     },
     private val phoneSearchHostProvider: () -> String = ::phoneFormLocalAddress,
+    private val liveLinePreferences: LiveLinePreferences = LiveLinePreferences.inMemory(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val _state = MutableStateFlow(TvBoxUiState())
@@ -376,6 +378,7 @@ class TvBoxViewModel(
                 it.copy(
                     apiLines = availableApiLines,
                     selectedApiLineId = selectedApiLineId,
+                    homeFeedMode = if (settings.showDoubanHot) it.homeFeedMode else HomeFeedMode.Catalog,
                     appSettings = settings,
                     appSettingsLoaded = true,
                     playbackHealth = playbackHealth,
@@ -462,6 +465,7 @@ class TvBoxViewModel(
 
     fun selectDoubanHot() {
         val current = _state.value
+        if (!current.appSettingsLoaded || !current.appSettings.showDoubanHot) return
         if (current.isShowingDoubanHot && current.doubanHotMovies.isNotEmpty()) return
         _state.update {
             it.copy(
@@ -482,7 +486,7 @@ class TvBoxViewModel(
         loadHomePage(reset = true)
     }
 
-    fun selectParentCategory(parentCategoryId: Int) {
+    fun selectParentCategory(parentCategoryId: Int?) {
         val current = _state.value
         if (current.selectedParentCategoryId == parentCategoryId && current.homeFeedMode == HomeFeedMode.Catalog) return
         _state.update {
@@ -501,6 +505,23 @@ class TvBoxViewModel(
             )
         }
         loadHomePage(reset = true)
+    }
+
+    fun updateShowDoubanHot(show: Boolean) {
+        val current = _state.value
+        if (!current.appSettingsLoaded || current.appSettings.showDoubanHot == show) return
+        val settings = current.appSettings.copy(showDoubanHot = show)
+        if (!show) doubanHotResolveJob?.cancel()
+        saveSettings(settings)
+        _state.update {
+            if (show) it.copy(appSettings = settings)
+            else it.copy(appSettings = settings, doubanHotMovies = emptyList(), resolvingDoubanHotId = null)
+        }
+        if (!show && current.homeFeedMode == HomeFeedMode.DoubanHot) {
+            selectParentCategory(null)
+        } else if (show && current.homeFeedMode == HomeFeedMode.Catalog && current.selectedParentCategoryId == null) {
+            selectDoubanHot()
+        }
     }
 
     fun selectChildCategory(categoryId: Int?) {
@@ -660,7 +681,15 @@ class TvBoxViewModel(
     }
 
     fun openLive() {
-        _state.update { it.copy(screen = TvScreen.Live, liveError = null) }
+        _state.update { state ->
+            val opened = state.copy(screen = TvScreen.Live, liveError = null)
+            val channel = state.liveChannels.getOrNull(state.liveChannelIndex)
+            if (state.screen == TvScreen.Live || channel == null) opened
+            else opened.copy(
+                liveSelectionId = state.liveSelectionId + 1,
+                liveLineIndex = liveLinePreferences.preferredIndex(state.liveSourceId, channel) ?: state.liveLineIndex,
+            )
+        }
         if (_state.value.liveChannels.isEmpty()) {
             loadLiveChannels()
         }
@@ -1171,6 +1200,30 @@ class TvBoxViewModel(
 
     fun updateExperimentalAdSkip(enabled: Boolean) {
         val settings = _state.value.appSettings.copy(experimentalAdSkipEnabled = enabled)
+        saveSettings(settings)
+        _state.update { it.copy(appSettings = settings) }
+    }
+
+    fun updateMp2Audio(enabled: Boolean) {
+        val current = _state.value
+        if (!current.appSettingsLoaded || current.appSettings.mp2AudioEnabled == enabled) return
+        val settings = current.appSettings.copy(mp2AudioEnabled = enabled)
+        saveSettings(settings)
+        _state.update { it.copy(appSettings = settings) }
+    }
+
+    fun updateShowPlaybackClock(show: Boolean) {
+        val current = _state.value
+        if (!current.appSettingsLoaded || current.appSettings.showPlaybackClock == show) return
+        val settings = current.appSettings.copy(showPlaybackClock = show)
+        saveSettings(settings)
+        _state.update { it.copy(appSettings = settings) }
+    }
+
+    fun updateShowPlaybackProgressLine(show: Boolean) {
+        val current = _state.value
+        if (!current.appSettingsLoaded || current.appSettings.showPlaybackProgressLine == show) return
+        val settings = current.appSettings.copy(showPlaybackProgressLine = show)
         saveSettings(settings)
         _state.update { it.copy(appSettings = settings) }
     }
@@ -1697,7 +1750,7 @@ class TvBoxViewModel(
 
     fun openDoubanHotDetail(item: DoubanHotItem) {
         val current = _state.value
-        if (current.resolvingDoubanHotId == item.doubanId) return
+        if (!current.appSettings.showDoubanHot || current.resolvingDoubanHotId == item.doubanId) return
 
         val apiLineId = current.selectedApiLineId
         doubanHotResolveJob?.cancel()
@@ -1708,7 +1761,9 @@ class TvBoxViewModel(
                     resolvingDoubanHotId = item.doubanId,
                 )
             }
-            runCatching { findPlayableDoubanMovie(item.title, apiLineId) }
+            val result = runCatching { findPlayableDoubanMovie(item.title, apiLineId) }
+            currentCoroutineContext().ensureActive()
+            result
                 .onSuccess { movie ->
                     _state.update { it.copy(resolvingDoubanHotId = null) }
                     if (movie == null) {
@@ -2097,18 +2152,6 @@ class TvBoxViewModel(
         }
     }
 
-    fun playNextLiveChannel() {
-        _state.update { state ->
-            val channels = state.liveChannels
-            if (channels.isEmpty()) return@update state
-            state.copy(
-                liveChannelIndex = (state.liveChannelIndex + 1) % channels.size,
-                liveSelectionId = state.liveSelectionId + 1,
-                liveLineIndex = 0,
-            )
-        }
-    }
-
     fun updateDeviceMode(mode: DeviceMode) {
         if (_state.value.appSettings.deviceMode == mode) return
         val settings = _state.value.appSettings.copy(deviceMode = mode)
@@ -2157,18 +2200,26 @@ class TvBoxViewModel(
         _state.update { it.copy(appSettings = settings) }
     }
 
-    fun playPreviousLiveChannel() {
+    fun playNextLiveChannel() = moveLiveChannel(1)
+
+    fun playPreviousLiveChannel() = moveLiveChannel(-1)
+
+    private fun moveLiveChannel(offset: Int) {
         _state.update { state ->
             val channels = state.liveChannels
             if (channels.isEmpty()) return@update state
-            val previousIndex = if (state.liveChannelIndex <= 0) channels.lastIndex else state.liveChannelIndex - 1
-            state.copy(
-                liveChannelIndex = previousIndex,
-                liveSelectionId = state.liveSelectionId + 1,
-                liveLineIndex = 0,
-            )
+            val index = (state.liveChannelIndex + offset).mod(channels.size)
+            state.selectLiveChannel(state.liveSourceId, channels, index)
         }
     }
+
+    private fun TvBoxUiState.selectLiveChannel(sourceId: String?, channels: List<LiveChannel>, index: Int): TvBoxUiState =
+        copy(
+            liveSourceId = sourceId,
+            liveChannelIndex = index,
+            liveLineIndex = liveLinePreferences.preferredIndex(sourceId, channels[index]) ?: 0,
+            liveSelectionId = liveSelectionId + 1,
+        )
 
     fun playNextLiveLine(): Boolean {
         val state = _state.value
@@ -2198,14 +2249,13 @@ class TvBoxViewModel(
         }
     }
 
-    /** 频道号 → 最近一次播放稳定的线路下标，下次进入该频道时优先使用。 */
-    private val rememberedLiveLines = mutableMapOf<Int, Int>()
-
     internal fun rememberStableLiveLine(selectionId: Long, index: Int) {
         val state = _state.value
-        if (state.screen != TvScreen.Live || state.liveSelectionId != selectionId) return
+        if (state.screen != TvScreen.Live || state.liveLoading || state.liveSelectionId != selectionId ||
+            state.liveLineIndex != index
+        ) return
         val channel = state.liveChannels.getOrNull(state.liveChannelIndex) ?: return
-        if (index in channel.lines.indices) rememberedLiveLines[channel.number] = index
+        liveLinePreferences.recordStableLine(state.liveSourceId, channel, index)
     }
 
     private fun switchPlatformLiveSite(site: PlatformLiveSite) {
@@ -2428,14 +2478,10 @@ class TvBoxViewModel(
     }
 
     fun selectLiveChannelNumber(number: Int, sourceId: String? = _state.value.liveSourceId): Boolean {
-        val catalog = _state.value.liveCatalog
-        val index = catalog.channelsFor(sourceId).indexOfFirst { it.number == number }
+        val channels = _state.value.liveCatalog.channelsFor(sourceId)
+        val index = channels.indexOfFirst { it.number == number }
         if (index < 0) return false
-        val channel = catalog.channelsFor(sourceId).getOrNull(index)
-        val rememberedLine = channel?.lines?.let { lines -> rememberedLiveLines[number]?.coerceIn(lines.indices) } ?: 0
-        _state.update {
-            it.copy(liveSourceId = sourceId, liveChannelIndex = index, liveLineIndex = rememberedLine, liveSelectionId = it.liveSelectionId + 1)
-        }
+        _state.update { it.selectLiveChannel(sourceId, channels, index) }
         return true
     }
 
@@ -2966,13 +3012,16 @@ class TvBoxViewModel(
                     val index = if (match >= 0) match
                         else if (sourceId == state.liveSourceId) state.liveChannelIndex.coerceIn(0, channels.lastIndex.coerceAtLeast(0))
                         else 0
+                    val rememberedLine = channels.getOrNull(index)
+                        ?.let { liveLinePreferences.preferredIndex(sourceId, it) }
+                    val previousLineIndex = if (match >= 0) {
+                        channels[match].lines.indexOfFirst { it.requestKey == previousLine }.takeIf { it >= 0 }
+                    } else null
                     state.copy(
                         liveCatalog = catalog,
                         liveSourceId = sourceId,
                         liveChannelIndex = index,
-                        liveLineIndex = if (match >= 0) {
-                            channels[match].lines.indexOfFirst { it.requestKey == previousLine }.coerceAtLeast(0)
-                        } else 0,
+                        liveLineIndex = rememberedLine ?: previousLineIndex ?: 0,
                         liveLoading = false,
                         liveError = null,
                     )

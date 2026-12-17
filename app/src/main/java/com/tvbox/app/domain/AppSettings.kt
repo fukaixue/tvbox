@@ -6,6 +6,7 @@ data class AppSettings(
     val homeApiLineId: String = "liangzi",
     val homeSourcePromptHandled: Boolean = false,
     val customVideoApiLines: List<CustomVideoApiLine> = emptyList(),
+    val showDoubanHot: Boolean = true,
     val theme: TvTheme = TvTheme.Default,
     val fontScale: TvFontScale = TvFontScale.Normal,
     val showShortcutKeyHints: Boolean = true,
@@ -16,14 +17,15 @@ data class AppSettings(
     val playbackAgentAutoSwitchEnabled: Boolean = true,
     val experimentalAdSkipEnabled: Boolean = true,
     val videoDecoderMode: VideoDecoderMode = VideoDecoderMode.Auto,
+    val mp2AudioEnabled: Boolean = true,
+    val showPlaybackClock: Boolean = true,
+    val showPlaybackProgressLine: Boolean = true,
     val videoScaleMode: VideoScaleMode = VideoScaleMode.Fit,
     val deviceMode: DeviceMode = DeviceMode.Television,
     val defaultIntroSkipSeconds: Int = 0,
     val introSkipOverrides: Map<String, Int> = emptyMap(),
     val tvSources: TvSourceSettings = TvSourceSettings(),
     val liveEpgUrl: String = DEFAULT_LIVE_EPG_URL,
-    /** 直播 MPEG（mp2）音轨解码失败时禁音兕底。 */
-    val mp2AudioEnabled: Boolean = true,
     val playbackBufferSettings: PlaybackBufferSettings = PlaybackBufferSettings(),
 )
 

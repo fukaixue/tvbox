@@ -23,8 +23,13 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -111,7 +116,9 @@ fun PlayerScreen(
     val initialScreenBrightness = remember(activity) {
         activity?.window?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
     }
-    val decoders = remember { VideoDecoders(state.appSettings.videoDecoderMode) }
+    val decoders = remember {
+        VideoDecoders(state.appSettings.videoDecoderMode, state.appSettings.mp2AudioEnabled)
+    }
     val player = remember {
         ExoPlayer.Builder(context, decoders.renderers(context)).build().apply {
             playWhenReady = true
@@ -155,6 +162,7 @@ fun PlayerScreen(
     var scrubbing by remember { mutableStateOf(false) }
     var uiPosition by remember { mutableStateOf(0L) }
     var uiDuration by remember { mutableStateOf(0L) }
+    var progressMediaId by remember { mutableStateOf<String?>(null) }
     var uiPlaying by remember { mutableStateOf(true) }
     BackHandler {
         when {
@@ -170,6 +178,7 @@ fun PlayerScreen(
             }
             uiPosition = player.currentPosition.coerceAtLeast(0)
             uiDuration = player.duration.takeIf { it > 0 } ?: 0
+            progressMediaId = player.currentMediaItem?.mediaId?.takeUnless { player.isCurrentMediaItemLive }
             uiPlaying = player.playWhenReady
             delay(250)
         }
@@ -318,6 +327,7 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (player.playerError != error) return
+                if (session.canPlay && isCurrentPlayback() && decoders.mp2.retryWithSystem(player, error)) return
                 val decoderFailure = error.isVideoDecoderFailure()
                 val message = if (decoderFailure) "当前视频解码失败" else error.localizedMessage ?: "播放失败"
                 handlePlaybackIssue(
@@ -369,6 +379,7 @@ fun PlayerScreen(
                     ?.episodes
                     .orEmpty()
                 if (episodeIndex in episodes.indices && episodeIndex != currentState.playerEpisodeIndex) {
+                    decoders.mp2.startStream()
                     resumeAnchor.update(player.currentPosition)
                     readyHistoryMediaId = null
                     readyHistoryDurationMs = 0L
@@ -466,6 +477,7 @@ fun PlayerScreen(
         bufferingPlaybackKey = null
         bufferMonitor.onMediaChanged()
         attemptTracker.onPlaybackChanged(state.currentPlaybackKey())
+        decoders.mp2.startStream()
         diagnostics.beginAttempt(state.currentPlaybackKey())
         player.setMediaSources(
             playbackSources.map { it.source },
@@ -912,6 +924,14 @@ fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize(),
         )
+        if (state.appSettings.showPlaybackClock && controlsPanel == PlayerPanel.None) {
+            PlaybackBeijingClock(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+                    .padding(top = 14.dp, end = 20.dp),
+            )
+        }
         if (controlsVisible) {
             PlayerControls(
                 title = movie.name, sources = movie.playSources,
@@ -947,6 +967,15 @@ fun PlayerScreen(
                 },
                 onInteraction = { controlsInteraction++ },
                 onScrubbing = { scrubbing = it },
+            )
+        } else if (
+            state.appSettings.showPlaybackProgressLine && !resumeFailed &&
+            uiDuration > 0L && progressMediaId == state.currentPlaybackKey()
+        ) {
+            PlaybackProgressLine(
+                positionMs = { uiPosition },
+                durationMs = uiDuration,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         if (resumeFailed) {

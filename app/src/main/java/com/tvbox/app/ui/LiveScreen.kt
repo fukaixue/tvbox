@@ -286,7 +286,7 @@ private fun LivePlayerScreen(
         if (overrideLine != null) {
             player.playLiveAttempt(
                 context, overrideLine, settings.playbackBufferSettings, false,
-                diagnostics.newLiveAttempt(), decoders.mp2, {},
+                diagnostics.newLiveAttempt(), decoders.mp2, onStable = {},
             )
         } else runLiveRecovery(
             initialIndex = state.liveLineIndex.coerceIn(currentChannel.lines.indices),
