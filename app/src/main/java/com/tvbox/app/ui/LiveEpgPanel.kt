@@ -58,16 +58,23 @@ internal fun LiveEpgPanel(
     }
     var channel by remember(visible, channelIndex) { mutableStateOf(visible.getOrNull(channelIndex) ?: currentChannel) }
 
-    // m3u 未声明 url-tvg 时回退到默认 EPG 服务（实测可用，diyp JSON 协议）。
-    val template = (epgUrlTemplate?.takeIf { it.contains("{name}") } ?: channel.epgTemplate)
-        ?.takeIf { it.contains("{name}") }
-        ?: LiveEpg.DEFAULT_TEMPLATE
+    // EPG 模板优先级链（对齐 TVBoxOS）：① 源声明（JSON lives[].epg / M3U url-tvg）
+    // ② 设置项 ③ 内置默认。首个拉到节目单的生效，声明的源不可用时自动兜底。
+    val templateCandidates = listOf(
+        channel.epgTemplate,
+        epgUrlTemplate,
+        LiveEpg.DEFAULT_TEMPLATE,
+    ).filter { !it.isNullOrBlank() && (it!!.contains("{name}") || it.contains("{date}")) }
+        .map { it!! }
+        .distinct()
+    val template = templateCandidates.firstOrNull()
 
     var col by remember { mutableStateOf(0) } // 0=节目组 1=频道 2=节目单
     var subRow by remember { mutableStateOf(1) } // 节目单列内：0=日期行 1=节目
     var dateIndex by remember { mutableStateOf(TODAY_INDEX) }
     var programIndex by remember { mutableStateOf(0) }
-    var selectedDate by remember(channel.name) { mutableStateOf(LocalDate.now()) }
+    // 换台保持所选日期（对齐 TVBoxOS multiday：连续翻台回看时无需重新选日期）。
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val dates = DATES
 
     val epgCache = remember(channel.name) { mutableMapOf<LocalDate, List<LiveEpgProgram>>() }
@@ -75,10 +82,10 @@ internal fun LiveEpgPanel(
 
     suspend fun loadPrograms(date: LocalDate): List<LiveEpgProgram> =
         epgCache.getOrPut(date) {
-            runCatching { LiveEpg.fetch(template, channel.name, date) }.getOrDefault(emptyList())
+            runCatching { LiveEpg.fetch(templateCandidates, channel.name, date) }.getOrDefault(emptyList())
         }
 
-    LaunchedEffect(channel.name, template, selectedDate) {
+    LaunchedEffect(channel.name, templateCandidates, selectedDate) {
         programs = null
         programs = loadPrograms(selectedDate)
         subRow = 1

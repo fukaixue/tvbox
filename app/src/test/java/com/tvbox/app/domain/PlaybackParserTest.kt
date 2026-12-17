@@ -2,7 +2,6 @@
 
 import com.tvbox.app.data.MacCmsResponse
 import com.tvbox.app.data.ApiLines
-import com.tvbox.app.data.parseAppUpdateManifest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -107,66 +106,6 @@ class PlaybackParserTest {
         assertEquals("LR•IPV4•29『线路2』", channels[1].lines[1].name)
         assertEquals("少儿动画", channels[2].groupName)
         assertEquals("http://video.test/kid/index.m3u8", channels[2].lines.single().url)
-    }
-
-    @Test
-    fun parsesAvailableAppUpdate() {
-        val update = parseAppUpdateManifest(
-            raw = """
-            {
-              "versionCode": 10200,
-              "versionName": "1.2.0",
-              "apkUrl": "https://github.com/example/TVBox-v1.2.0.apk",
-              "apkSha256": "abc123",
-              "apkSize": 4454653,
-              "force": false,
-              "changelog": ["新增 OTA 更新", "优化首页焦点"]
-            }
-            """.trimIndent(),
-            currentVersionCode = 10100,
-        )
-
-        assertNotNull(update)
-        val parsedUpdate = update!!
-        assertEquals(10200, parsedUpdate.versionCode)
-        assertEquals("1.2.0", parsedUpdate.versionName)
-        assertEquals("https://github.com/example/TVBox-v1.2.0.apk", parsedUpdate.apkUrl)
-        assertEquals("abc123", parsedUpdate.apkSha256)
-        assertEquals(4454653, parsedUpdate.apkSize)
-        assertEquals(listOf("新增 OTA 更新", "优化首页焦点"), parsedUpdate.changelog)
-    }
-
-    @Test
-    fun ignoresCurrentAppUpdateVersion() {
-        val update = parseAppUpdateManifest(
-            raw = """
-            {
-              "versionCode": 10200,
-              "versionName": "1.2.0",
-              "apkUrl": "https://github.com/example/TVBox-v1.2.0.apk"
-            }
-            """.trimIndent(),
-            currentVersionCode = 10200,
-        )
-
-        assertNull(update)
-    }
-
-    @Test
-    fun parsesAppUpdateManifestWithUtf8Bom() {
-        val update = parseAppUpdateManifest(
-            raw = "\uFEFF" + """
-            {
-              "versionCode": 10201,
-              "versionName": "1.2.1",
-              "apkUrl": "https://github.com/example/TVBox-v1.2.1.apk"
-            }
-            """.trimIndent(),
-            currentVersionCode = 10200,
-        )
-
-        assertNotNull(update)
-        assertEquals(10201, update!!.versionCode)
     }
 
     @Test

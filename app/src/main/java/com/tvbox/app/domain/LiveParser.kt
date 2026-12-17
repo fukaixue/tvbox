@@ -81,21 +81,27 @@ private fun parseTxtLiveChannels(raw: String): List<LiveChannel> {
 private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
     val channels = linkedMapOf<LiveChannelKey, LinkedHashMap<LiveStreamRequest, LiveChannelLine>>()
     val channelCatchup = linkedMapOf<LiveChannelKey, String>()
+    val channelEpg = linkedMapOf<LiveChannelKey, String>()
     var pendingChannel: M3uChannelMetadata? = null
     var legacyGroups = emptyList<String>()
     val headers = linkedMapOf<String, String>()
 
     // m3u 头部（#EXTM3U 行）的 catchup 声明作为全局兜底，被频道级声明覆盖。
     var globalCatchup: String? = null
+    // m3u 头部的 EPG 地址声明（url-tvg / x-tvg-url / tvg-url），供节目单使用。
+    var globalEpg: String? = null
     raw.lineSequence().forEach { rawLine ->
         val line = rawLine.trim()
         when {
             line.startsWith("#EXTM3U", ignoreCase = true) -> {
                 globalCatchup = line.extractM3uAttribute("catchup-source")
                     .takeIf { it.isNotBlank() }
+                globalEpg = listOf("url-tvg", "x-tvg-url", "tvg-url")
+                    .firstNotNullOfOrNull { line.extractM3uAttribute(it) }
+                    ?.takeIf { it.contains("{name}") || it.contains("{}") || it.isNotBlank() }
             }
             line.startsWith("#EXTINF:", ignoreCase = true) -> {
-                pendingChannel = line.toM3uChannelMetadata(globalCatchup)
+                pendingChannel = line.toM3uChannelMetadata(globalCatchup, globalEpg)
                 if (pendingChannel?.groupName?.isNotEmpty() == true) legacyGroups = emptyList()
                 headers.clear()
             }
@@ -130,8 +136,9 @@ private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
                     val key = LiveChannelKey(group, metadata.channelName)
                     val lines = channels.getOrPut(key) { linkedMapOf() }
                     lines.putIfAbsent(route.requestKey, route.copy(name = "线路${lines.size + 1}"))
-                    // 记录频道级 catchup 模板（供 EPG 回看使用）
+                    // 记录频道级 catchup 模板（供 EPG 回看使用）与 EPG 地址
                     if (metadata.catchup != null) channelCatchup[key] = metadata.catchup
+                    if (metadata.epgTemplate?.contains("{name}") == true) channelEpg[key] = metadata.epgTemplate
                 }
             }
         }
@@ -144,11 +151,12 @@ private fun parseM3uLiveChannels(raw: String): List<LiveChannel> {
             name = key.channelName,
             lines = lines.values.toList(),
             catchup = channelCatchup[key],
+            epgTemplate = channelEpg[key],
         )
     }
 }
 
-private fun String.toM3uChannelMetadata(globalCatchup: String?): M3uChannelMetadata? {
+private fun String.toM3uChannelMetadata(globalCatchup: String?, globalEpg: String?): M3uChannelMetadata? {
     val displayName = substringAfter(',', missingDelimiterValue = "").trim()
     val channelName = extractM3uAttribute("tvg-name")
         .ifBlank { displayName }
@@ -158,6 +166,7 @@ private fun String.toM3uChannelMetadata(globalCatchup: String?): M3uChannelMetad
         groupName = extractM3uAttribute("group-title"),
         channelName = channelName,
         catchup = globalCatchup,
+        epgTemplate = globalEpg,
     )
 }
 
@@ -176,6 +185,7 @@ private data class M3uChannelMetadata(
     val groupName: String,
     val channelName: String,
     val catchup: String? = null,
+    val epgTemplate: String? = null,
 )
 
 private fun String.toLiveChannelLineOrNull(): LiveChannelLine? {

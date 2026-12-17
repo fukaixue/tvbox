@@ -179,12 +179,4 @@ data class ResolvedPlatformLiveStream(
     )
 }
 
-data class AppUpdate(
-    val versionCode: Long,
-    val versionName: String,
-    val apkUrl: String,
-    val apkSha256: String,
-    val apkSize: Long,
-    val force: Boolean,
-    val changelog: List<String>,
-)
+

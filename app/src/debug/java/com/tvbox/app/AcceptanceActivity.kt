@@ -48,18 +48,14 @@ class AcceptanceActivity : ComponentActivity() {
                         private val theme = if (intent.getStringExtra("theme") == "cinema") TvTheme.Cinema else TvTheme.Default
                         private var settings = AppSettings(
                             homeApiLineId = "acceptance",
-                            homeSourcePromptHandled = true,
-                            checkUpdatesOnStartup = false,
-                            theme = theme,
+                            homeSourcePromptHandled = true,                            theme = theme,
                         )
                         override suspend fun getSettings(): AppSettings {
                             if (!verifySourcePicker) return settings
                             val saved = persistentSettings.getSettings()
                             val savedLine = saved.homeApiLineId
                             return saved.copy(
-                                homeApiLineId = if (savedLine == AppSettings().homeApiLineId) "acceptance" else savedLine,
-                                checkUpdatesOnStartup = false,
-                                theme = theme,
+                                homeApiLineId = if (savedLine == AppSettings().homeApiLineId) "acceptance" else savedLine,                                theme = theme,
                             )
                         }
                         override suspend fun saveSettings(settings: AppSettings): AppSettings {

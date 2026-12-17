@@ -104,10 +104,6 @@ fun TvBoxApp(
     state: TvBoxUiState,
     actions: TvBoxViewModel,
     onStartAiVoiceInput: () -> Unit = {},
-    onStartUpdateDownload: () -> Unit = actions::startUpdateDownload,
-    onInstallUpdate: (String) -> Unit = {},
-    onOpenUpdateSettings: () -> Unit = {},
-    onSaveUpdateApk: (String) -> Unit = {},
 ) {
     val screenStateHolder = rememberSaveableStateHolder()
     Box(modifier = Modifier.fillMaxSize()) {
@@ -145,7 +141,7 @@ fun TvBoxApp(
             )
         }
         val picker = state.homeSourcePicker
-        if (state.screen == TvScreen.Home && picker == null && !state.updateDialogVisible) {
+        if (state.screen == TvScreen.Home && picker == null) {
             HomeExitPrompt(Modifier.align(Alignment.BottomCenter))
         }
         if (picker != null) {
@@ -157,82 +153,6 @@ fun TvBoxApp(
                 onSelect = actions::selectHomeSource,
                 onDismiss = actions::dismissHomeSourcePicker,
             )
-        } else {
-            AppUpdateDialog(
-                state = state,
-                actions = actions,
-                onStartUpdateDownload = onStartUpdateDownload,
-                onInstallUpdate = onInstallUpdate,
-                onSaveUpdateApk = onSaveUpdateApk,
-            )
-        }
-        UpdateDownloadCard(
-            state = state,
-            onRetry = onStartUpdateDownload,
-            onInstall = onInstallUpdate,
-            onOpenSettings = onOpenUpdateSettings,
-            onSaveApk = onSaveUpdateApk,
-            modifier = Modifier.align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun UpdateDownloadCard(
-    state: TvBoxUiState,
-    onRetry: () -> Unit,
-    onInstall: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    onSaveApk: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val update = state.availableUpdate ?: return
-    if (state.updateDialogVisible || (!state.updateDownloading && state.updateDownloadedApkPath == null && state.updateError == null)) return
-    Surface(
-        modifier = modifier.width(240.dp), shape = RoundedCornerShape(14.dp),
-        color = Color(0xEE151C19), contentColor = Color.White,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shadowElevation = 6.dp,
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("更新 ${update.versionName}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                if (state.updateDownloading) Text(state.updateDownloadProgress?.let { "$it%" } ?: "下载中",
-                    style = MaterialTheme.typography.labelMedium, color = Color(0xFF7AE2BA))
-            }
-            if (state.updateDownloading) {
-                val progress = state.updateDownloadProgress
-                if (progress == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                else LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF7AE2BA), trackColor = Color.White.copy(alpha = 0.15f))
-                Text("可继续使用，完成后打开安装界面", style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f))
-            } else if (state.updateDownloadedApkPath != null) {
-                Text(if (state.updateAwaitingInstallPermission) "下载完成，等待安装授权" else "下载完成",
-                    style = MaterialTheme.typography.bodySmall)
-                state.updateError?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                }
-                state.updateExportMessage?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                }
-                TextButton(onClick = { onInstall(state.updateDownloadedApkPath) }, enabled = !state.updateExporting) {
-                    Text(when {
-                        state.updateAwaitingInstallPermission -> "授权并安装"
-                        state.updateError != null -> "重试安装"
-                        else -> "安装更新"
-                    }, color = Color.White)
-                }
-                TextButton(onClick = { onSaveApk(state.updateDownloadedApkPath) }, enabled = !state.updateExporting) {
-                    Text(if (state.updateExporting) "正在保存…" else "保存安装包", color = Color.White)
-                }
-                if (state.updateAwaitingInstallPermission) {
-                    TextButton(onClick = onOpenSettings) { Text("系统设置", color = Color.White) }
-                }
-            } else {
-                Text(state.updateError.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                TextButton(onClick = onRetry) { Text("重新下载", color = Color.White) }
-            }
         }
     }
 }
@@ -264,103 +184,6 @@ private fun TvBoxScreen(
             }
         }
     }
-}
-
-@Composable
-private fun AppUpdateDialog(
-    state: TvBoxUiState,
-    actions: TvBoxViewModel,
-    onStartUpdateDownload: () -> Unit,
-    onInstallUpdate: (String) -> Unit,
-    onSaveUpdateApk: (String) -> Unit,
-) {
-    val update = state.availableUpdate ?: return
-    if (!state.updateDialogVisible) return
-    val downloadedApkPath = state.updateDownloadedApkPath
-    AlertDialog(
-        onDismissRequest = actions::dismissUpdateDialog,
-        title = {
-            Text("发现新版本 ${update.versionName}")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "当前版本可更新到 ${update.versionName}，请选择是否现在更新。",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (update.changelog.isNotEmpty()) {
-                    Text(
-                        text = update.changelog.joinToString(separator = "\n") { "- $it" },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                if (state.updateDownloading) {
-                    val progress = state.updateDownloadProgress
-                    if (progress == null) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    } else {
-                        LinearProgressIndicator(
-                            progress = { progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text("下载进度 $progress%")
-                    }
-                }
-                if (downloadedApkPath != null) {
-                    Text(
-                        text = "安装包已下载完成，可直接安装或保存后手动安装。",
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    TextButton(onClick = { onSaveUpdateApk(downloadedApkPath) }, enabled = !state.updateExporting) {
-                        Text(if (state.updateExporting) "正在保存…" else "保存安装包")
-                    }
-                    state.updateExportMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                }
-                if (state.updateError != null) {
-                    Text(
-                        text = state.updateError,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !state.updateDownloading && !state.updateExporting,
-                onClick = {
-                    if (downloadedApkPath != null) {
-                        onInstallUpdate(downloadedApkPath)
-                    } else {
-                        onStartUpdateDownload()
-                    }
-                },
-            ) {
-                Text(
-                    when {
-                        state.updateDownloading -> "下载中"
-                        downloadedApkPath != null && state.updateAwaitingInstallPermission -> "授权并安装"
-                        downloadedApkPath != null && state.updateError != null -> "重试安装"
-                        downloadedApkPath != null -> "安装更新"
-                        state.updateError != null -> "重新下载"
-                        else -> "立即更新"
-                    },
-                )
-            }
-        },
-        dismissButton = if (!update.force) {
-            {
-                TextButton(
-                    enabled = !state.updateDownloading,
-                    onClick = actions::dismissUpdateDialog,
-                ) {
-                    Text("稍后再说")
-                }
-            }
-        } else {
-            null
-        },
-    )
 }
 
 @Composable

@@ -95,6 +95,31 @@ object LiveEpg {
         channelName: String,
         date: LocalDate,
         loader: suspend (String) -> String = ::httpGet,
+    ): List<LiveEpgProgram> = fetch(listOf(template), channelName, date, loader)
+
+    /**
+     * 按模板优先级链拉取节目单：首个返回非空节目单的模板生效。
+     * 顺序（对齐 TVBoxOS：源显式声明优先于内置默认）：
+     * ① JSON lives[].epg ② M3U url-tvg ③ 设置项 ④ 内置默认。
+     */
+    suspend fun fetch(
+        templates: List<String>,
+        channelName: String,
+        date: LocalDate,
+        loader: suspend (String) -> String = ::httpGet,
+    ): List<LiveEpgProgram> {
+        for (template in templates.filter { it.isNotBlank() }.distinct()) {
+            val programs = fetchSingle(template, channelName, date, loader)
+            if (programs.isNotEmpty()) return programs
+        }
+        return emptyList()
+    }
+
+    private suspend fun fetchSingle(
+        template: String,
+        channelName: String,
+        date: LocalDate,
+        loader: suspend (String) -> String,
     ): List<LiveEpgProgram> {
         for (name in queryNames(channelName)) {
             val url = resolveUrl(template, name, date)
